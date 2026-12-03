@@ -1,0 +1,48 @@
+services:
+  app:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    container_name: nutrilearn_app
+    working_dir: /var/www/html
+    environment:
+      PHP_CLI_SERVER_WORKERS: 4
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    command: php artisan serve --host=0.0.0.0 --port=8000
+
+  mariadb:
+    image: mariadb:10.11
+    container_name: nutrilearn_mariadb
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: nutrilearn
+      MYSQL_USER: nutrilearn
+      MYSQL_PASSWORD: nutrilearn_secret
+      MYSQL_ROOT_PASSWORD: root_secret
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./docker/mariadb/my.cnf:/etc/mysql/conf.d/low-memory.cnf:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: nutrilearn_tunnel
+    restart: unless-stopped
+    depends_on:
+      - app
+    command: tunnel --no-autoupdate --url http://app:8000
+
+volumes:
+  mariadb_data:

@@ -1,0 +1,611 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AkgStandard;
+use App\Models\DbmpExchange;
+use App\Models\FoodNutrisurvey;
+use App\Models\FoodTkpi;
+use App\Models\LearningQueue;
+use App\Models\MealLog;
+use App\Models\User;
+use App\Models\VerifiedDishMemory;
+use App\Services\DuckDuckGoService;
+use App\Services\GeminiApiService;
+use App\Services\NutritionCalculatorService;
+use App\Services\RateLimitService;
+use App\Services\UymAuthService;
+use App\Services\VisualRagService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+class NutrilearnController extends Controller
+{
+    public function index(Request $request, string $initialTab = 'menu')
+    {
+        $user = $request->user();
+        return view('nutrilearn', compact('user', 'initialTab'));
+    }
+
+    public function searchFoods(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        $limit = min(30, max(5, (int) $request->query('limit', 15)));
+        $includeNs = (bool) $request->query('include_ns', false);
+
+        if (mb_strlen($q) < 2) {
+            return response()->json(['tkpi' => [], 'nutrisurvey' => []]);
+        }
+
+        $cols = [
+            'kode_pangan', 'nama_pangan', 'kelompok', 'bdd_persen',
+            'energi_kkal', 'protein_total_g', 'lemak_g', 'karbohidrat_g',
+            'natrium_mg', 'kalium_mg',
+        ];
+
+        $tkpi = FoodTkpi::search($q, $limit, $cols)->map(fn ($f) => [
+            'source' => 'TKPI',
+            'kode_pangan' => $f->kode_pangan,
+            'nama_pangan' => $f->nama_pangan,
+            'kelompok' => $f->kelompok,
+            'bdd_persen' => (float) $f->bdd_persen,
+            'energi_kkal' => (float) ($f->energi_kkal ?? 0),
+            'protein_total_g' => (float) ($f->protein_total_g ?? 0),
+            'lemak_g' => (float) ($f->lemak_g ?? 0),
+            'karbohidrat_g' => (float) ($f->karbohidrat_g ?? 0),
+            'natrium_mg' => (float) ($f->natrium_mg ?? 0),
+            'kalium_mg' => (float) ($f->kalium_mg ?? 0),
+        ]);
+
+        $ns = [];
+        if ($includeNs) {
+            $ns = FoodNutrisurvey::where('nama_pangan', 'LIKE', "%{$q}%")
+                ->limit(5)
+                ->get(['kode_ns', 'nama_pangan', 'energi_kkal', 'protein_g', 'lemak_g', 'karbohidrat_g', 'tkpi_match_kode']);
+        }
+
+        return response()->json([
+            'tkpi' => $tkpi,
+            'nutrisurvey' => $ns,
+        ]);
+    }
+
+    public function listAkg(): JsonResponse
+    {
+        $akg = AkgStandard::all(['id', 'kategori', 'kelompok_umur', 'energi_kkal', 'protein_g', 'lemak_total_g', 'karbohidrat_g', 'serat_g', 'natrium_mg', 'kalium_mg']);
+        return response()->json($akg);
+    }
+
+    public function updateAkgProfile(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'akg_standard_id' => 'required|integer|exists:akg_standards,id',
+        ]);
+
+        $request->user()->update([
+            'akg_standard_id' => $validated['akg_standard_id'],
+        ]);
+
+        return response()->json(['saved' => true, 'akg_standard_id' => $validated['akg_standard_id']]);
+    }
+
+    public function calculateMenu(Request $request, NutritionCalculatorService $calc): JsonResponse
+    {
+        $validated = $request->validate([
+            'akg_standard_id' => 'nullable|integer|exists:akg_standards,id',
+            'items' => 'required|array|min:1',
+            'items.*.kode_pangan' => 'required|string',
+            'items.*.berat_g' => 'required|numeric|min:0.1|max:5000',
+            'items.*.use_bdd' => 'nullable|boolean',
+            'items.*.urt_label' => 'nullable|string|max:100',
+        ]);
+
+        $akgId = $validated['akg_standard_id'] ?? $request->user()->akg_standard_id;
+        $result = $calc->calculateMenu($validated['items'], $akgId);
+        return response()->json($result);
+    }
+
+    public function saveMealLog(Request $request, NutritionCalculatorService $calc): JsonResponse
+    {
+        $validated = $request->validate([
+            'meal_type' => 'required|in:pagi,siang,malam,selingan',
+            'dish_name' => 'nullable|string|max:200',
+            'source' => 'nullable|in:manual,scan',
+            'akg_standard_id' => 'nullable|integer|exists:akg_standards,id',
+            'items' => 'required|array|min:1',
+            'items.*.kode_pangan' => 'required|string',
+            'items.*.berat_g' => 'required|numeric|min:0.1|max:5000',
+            'items.*.urt_label' => 'nullable|string|max:100',
+        ]);
+
+        $user = $request->user();
+        $akgId = $validated['akg_standard_id'] ?? $user->akg_standard_id;
+        $result = $calc->calculateMenu($validated['items'], $akgId);
+
+        $log = MealLog::create([
+            'user_id' => $user->id,
+            'session_key' => 'user_' . $user->id,
+            'akg_standard_id' => $akgId,
+            'log_date' => now()->toDateString(),
+            'meal_type' => $validated['meal_type'],
+            'dish_name' => $validated['dish_name'] ?? 'Menu Harian',
+            'source' => $validated['source'] ?? 'manual',
+        ]);
+
+        foreach ($result['items'] as $item) {
+            $n = $item['nutrients'];
+            $log->items()->create([
+                'kode_pangan' => $item['kode_pangan'],
+                'nama_pangan' => $item['nama_pangan'],
+                'berat_g' => $item['berat_g'],
+                'urt_label' => $item['urt_label'],
+                'energi_kkal' => $n['energi_kkal'] ?? 0,
+                'protein_g' => $n['protein_total_g'] ?? 0,
+                'lemak_g' => $n['lemak_g'] ?? 0,
+                'karbohidrat_g' => $n['karbohidrat_g'] ?? 0,
+                'serat_g' => $n['serat_g'] ?? 0,
+                'natrium_mg' => $n['natrium_mg'] ?? 0,
+                'kalium_mg' => $n['kalium_mg'] ?? 0,
+                'micronutrients_json' => $n,
+            ]);
+        }
+
+        return response()->json(['saved' => true, 'meal_log_id' => $log->id, 'calculation' => $result]);
+    }
+
+    public function listMealLogs(Request $request): JsonResponse
+    {
+        $logs = MealLog::with('items')
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('created_at')
+            ->limit(30)
+            ->get();
+
+        return response()->json($logs);
+    }
+
+    public function scanFood(
+        Request $request,
+        VisualRagService $rag,
+        GeminiApiService $gemini,
+        RateLimitService $rateLimit
+    ): JsonResponse {
+        $request->validate([
+            'image' => 'required|image|max:10240',
+        ]);
+
+        $user = $request->user();
+        $quota = $rateLimit->checkAndIncrement('user_' . $user->id, 'scan', $user->id);
+        if (!$quota['allowed']) {
+            return response()->json([
+                'error' => "Batas harian scan ({$quota['limit']}x/hari) telah tercapai.",
+            ], 429);
+        }
+
+        $relativePath = $rag->storeCompressedImage($request->file('image'), 'scans/temp');
+        $absolutePath = Storage::disk('public')->path($relativePath);
+
+        $recentMemories = VerifiedDishMemory::where('status', 'auto_verified')
+            ->orderByDesc('verified_count')
+            ->limit(5)
+            ->get(['dish_name', 'visual_description', 'components_json'])
+            ->toArray();
+
+        $vision = $gemini->analyzeFoodImage($absolutePath, $recentMemories);
+        if (isset($vision['error'])) {
+            return response()->json([
+                'error' => $vision['error'],
+                'image_path' => $relativePath,
+                'image_url' => Storage::disk('public')->url($relativePath),
+                'quota' => $quota,
+            ], 422);
+        }
+
+        $dishName = $vision['dish_name'] ?? 'Makanan Terdeteksi';
+        $recipes = $rag->searchIndonesianRecipes($dishName, 3);
+        $memoryMatches = $rag->findSimilarDishesByName($dishName, 2);
+
+        $groundedIngredients = [];
+        foreach ($vision['ingredients'] ?? [] as $ing) {
+            $ingName = trim((string) ($ing['name'] ?? ''));
+            if ($ingName === '') {
+                continue;
+            }
+            $candidates = FoodTkpi::search($ingName, 3);
+            $best = $candidates->first();
+
+            $groundedIngredients[] = [
+                'detected_name' => $ingName,
+                'estimated_gram' => (float) ($ing['estimated_gram'] ?? 100),
+                'urt' => $ing['urt'] ?? null,
+                'matched_kode_pangan' => $best?->kode_pangan,
+                'matched_nama_pangan' => $best?->nama_pangan,
+                'candidates' => $candidates->map(fn ($c) => [
+                    'kode_pangan' => $c->kode_pangan,
+                    'nama_pangan' => $c->nama_pangan,
+                    'energi_kkal' => (float) ($c->energi_kkal ?? 0),
+                    'natrium_mg' => (float) ($c->natrium_mg ?? 0),
+                ])->values(),
+            ];
+        }
+
+        if (empty($memoryMatches)) {
+            LearningQueue::create([
+                'type' => 'gap',
+                'dish_name' => $dishName,
+                'image_path' => $relativePath,
+                'payload_json' => [
+                    'visual_description' => $vision['visual_description'] ?? '',
+                    'recipes_found' => count($recipes),
+                ],
+                'status' => 'pending',
+            ]);
+        }
+
+        return response()->json([
+            'dish_name' => $dishName,
+            'visual_description' => $vision['visual_description'] ?? '',
+            'confidence' => $vision['confidence'] ?? null,
+            'hidden_seasoning_notes' => $vision['hidden_seasoning_notes'] ?? '',
+            'image_path' => $relativePath,
+            'image_url' => Storage::disk('public')->url($relativePath),
+            'ingredients' => $groundedIngredients,
+            'recipe_references' => $recipes,
+            'memory_matches' => $memoryMatches,
+            'quota' => $quota,
+        ]);
+    }
+
+    public function confirmScan(Request $request, NutritionCalculatorService $calc): JsonResponse
+    {
+        $validated = $request->validate([
+            'dish_name' => 'required|string|max:200',
+            'visual_description' => 'nullable|string',
+            'image_path' => ['nullable', 'string', 'max:255', 'regex:/^scans\/temp\/dish_[a-zA-Z0-9._-]+\.jpg$/'],
+            'akg_standard_id' => 'nullable|integer|exists:akg_standards,id',
+            'save_to_learning' => 'nullable|boolean',
+            'items' => 'required|array|min:1',
+            'items.*.kode_pangan' => 'required|string',
+            'items.*.berat_g' => 'required|numeric|min:0.1|max:5000',
+            'items.*.urt_label' => 'nullable|string|max:100',
+        ]);
+
+        $akgId = $validated['akg_standard_id'] ?? $request->user()->akg_standard_id;
+        $calculation = $calc->calculateMenu($validated['items'], $akgId);
+
+        $queued = false;
+        if ($validated['save_to_learning'] ?? true) {
+            LearningQueue::create([
+                'type' => 'correction',
+                'dish_name' => $validated['dish_name'],
+                'image_path' => $validated['image_path'] ?? null,
+                'payload_json' => [
+                    'visual_description' => $validated['visual_description'] ?? $validated['dish_name'],
+                    'components' => array_map(fn ($i) => [
+                        'kode_pangan' => $i['kode_pangan'],
+                        'berat_g' => (float) $i['berat_g'],
+                        'urt' => $i['urt_label'] ?? null,
+                    ], $validated['items']),
+                ],
+                'status' => 'pending',
+            ]);
+            $queued = true;
+        }
+
+        return response()->json([
+            'calculation' => $calculation,
+            'learning_queued' => $queued,
+        ]);
+    }
+
+    public function chat(
+        Request $request,
+        VisualRagService $rag,
+        GeminiApiService $gemini,
+        DuckDuckGoService $ddg,
+        RateLimitService $rateLimit
+    ): JsonResponse {
+        $validated = $request->validate([
+            'message' => 'required|string|max:2000',
+            'akg_standard_id' => 'nullable|integer|exists:akg_standards,id',
+            'use_web_fallback' => 'nullable|boolean',
+        ]);
+
+        $user = $request->user();
+        $userKey = 'user_' . $user->id;
+        $quota = $rateLimit->checkAndIncrement($userKey, 'chat', $user->id);
+        if (!$quota['allowed']) {
+            return response()->json([
+                'error' => "Batas harian chat ({$quota['limit']}x/hari) telah tercapai.",
+            ], 429);
+        }
+
+        $msg = trim($validated['message']);
+        $foodQuery = $this->extractFoodKeywords($msg);
+        $citations = [];
+
+        $tkpiMatches = $foodQuery !== ''
+            ? FoodTkpi::search($foodQuery, 5)->map(fn ($f) => [
+                'kode' => $f->kode_pangan,
+                'nama' => $f->nama_pangan,
+                'bdd_persen' => $f->bdd_persen,
+                'energi_kkal' => $f->energi_kkal,
+                'protein_g' => $f->protein_total_g,
+                'lemak_g' => $f->lemak_g,
+                'karbohidrat_g' => $f->karbohidrat_g,
+                'serat_g' => $f->serat_g,
+                'natrium_mg' => $f->natrium_mg,
+                'kalium_mg' => $f->kalium_mg,
+                'kalsium_mg' => $f->kalsium_mg,
+                'besi_mg' => $f->besi_mg,
+            ])->toArray()
+            : [];
+
+        foreach ($tkpiMatches as $m) {
+            $citations[] = "TKPI: {$m['nama']}";
+        }
+
+        $dbmpRows = $foodQuery !== ''
+            ? DbmpExchange::whereRaw('MATCH(bahan_makanan, golongan) AGAINST(? IN NATURAL LANGUAGE MODE)', [$foodQuery])
+                ->limit(5)
+                ->get(['golongan', 'sub_golongan', 'standar_kalori_kkal', 'standar_protein_g', 'standar_lemak_g', 'standar_karbohidrat_g', 'bahan_makanan', 'berat_g', 'urt', 'tinggi_natrium', 'tinggi_kalium', 'tinggi_purin', 'tinggi_kolesterol', 'serat_level'])
+            : collect();
+
+        $dbmpMatches = $dbmpRows->toArray();
+        $dbmpSwaps = [];
+        if ($dbmpRows->isNotEmpty()) {
+            $citations[] = 'DBMP PERSAGI';
+            $golongan = $dbmpRows->first()->golongan;
+            $dbmpSwaps = DbmpExchange::where('golongan', $golongan)
+                ->where('tinggi_natrium', false)
+                ->limit(8)
+                ->get(['golongan', 'bahan_makanan', 'berat_g', 'urt', 'standar_kalori_kkal', 'standar_karbohidrat_g', 'serat_level'])
+                ->toArray();
+        }
+
+        $verifiedMemories = $foodQuery !== '' ? $rag->findSimilarDishesByName($foodQuery, 3) : [];
+        $recipes = $foodQuery !== '' ? $rag->searchIndonesianRecipes($foodQuery, 2) : [];
+
+        $akgId = $validated['akg_standard_id'] ?? $user->akg_standard_id;
+        $akg = $akgId
+            ? AkgStandard::find($akgId)
+            : AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
+
+        $mentionsAkg = (bool) preg_match('/\b(akg|batas|target|kebutuhan|harian|kalori|energi|natrium|garam|protein|serat|kalium)\b/i', $msg);
+        if ($akg && ($mentionsAkg || !empty($tkpiMatches) || !empty($dbmpMatches))) {
+            $citations[] = "AKG Permenkes 2019: {$akg->kategori} ({$akg->kelompok_umur})";
+        }
+
+        $webResults = [];
+        if (($validated['use_web_fallback'] ?? true) && $foodQuery !== '' && empty($tkpiMatches) && empty($dbmpMatches) && empty($verifiedMemories)) {
+            $webResults = $ddg->search($foodQuery . ' gizi makanan Indonesia', 3);
+            foreach ($webResults as $wr) {
+                $citations[] = 'Web: ' . ($wr['url'] ?? '');
+            }
+        }
+
+        $groundedContext = [
+            'tkpi_per_100g_bdd' => $tkpiMatches,
+            'dbmp_persagi' => $dbmpMatches,
+            'dbmp_penukar_rendah_natrium_segolongan' => $dbmpSwaps,
+            'verified_dish_memory' => $verifiedMemories,
+            'indonesian_recipes' => $recipes,
+            'akg_target' => $akg ? [
+                'kelompok' => "{$akg->kategori} ({$akg->kelompok_umur})",
+                'energi_kkal' => $akg->energi_kkal,
+                'protein_g' => $akg->protein_g,
+                'natrium_mg' => $akg->natrium_mg,
+                'kalium_mg' => $akg->kalium_mg,
+            ] : null,
+            'web_fallback_ddg' => $webResults,
+            'citations' => array_values(array_unique($citations)),
+        ];
+
+        $history = DB::table('chat_messages')
+            ->where('user_id', $user->id)
+            ->orderByDesc('id')
+            ->limit(6)
+            ->get(['role', 'content'])
+            ->reverse()
+            ->map(fn ($r) => ['role' => $r->role, 'content' => $r->content])
+            ->values()
+            ->toArray();
+
+        $aiResult = $gemini->chatGrounded($msg, $groundedContext, $history);
+
+        DB::table('chat_messages')->insert([
+            [
+                'user_id' => $user->id,
+                'session_key' => $userKey,
+                'role' => 'user',
+                'content' => $msg,
+                'citations_json' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'user_id' => $user->id,
+                'session_key' => $userKey,
+                'role' => 'assistant',
+                'content' => $aiResult['reply'],
+                'citations_json' => json_encode($aiResult['citations'] ?? []),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        return response()->json([
+            'reply' => $aiResult['reply'],
+            'citations' => $aiResult['citations'] ?? [],
+            'db_matches_count' => count($tkpiMatches),
+            'quota' => $quota,
+        ]);
+    }
+
+    // === DOSEN & ADMIN ENDPOINTS ===
+
+    public function listMemory(): JsonResponse
+    {
+        return response()->json([
+            'verified_dishes' => VerifiedDishMemory::orderByDesc('updated_at')->limit(30)->get([
+                'id', 'dish_name', 'image_path', 'components_json', 'status', 'verified_count', 'source', 'audit_note', 'updated_at',
+            ]),
+            'learning_queue' => LearningQueue::orderByDesc('created_at')->limit(30)->get([
+                'id', 'type', 'dish_name', 'status', 'audit_note', 'processed_at', 'created_at',
+            ]),
+        ]);
+    }
+
+    public function deleteMemory(int $id): JsonResponse
+    {
+        $dish = VerifiedDishMemory::findOrFail($id);
+        $dish->delete();
+        return response()->json(['deleted' => true]);
+    }
+
+    public function runLearningNow(): JsonResponse
+    {
+        Artisan::call('nutrilearn:learn');
+        return response()->json([
+            'ran' => true,
+            'output' => trim(Artisan::output()),
+        ]);
+    }
+
+    public function dosenRecap(): JsonResponse
+    {
+        $students = User::where('role', 'mahasiswa')
+            ->with(['mealLogs.items'])
+            ->orderBy('name')
+            ->get()
+            ->map(function ($student) {
+                $logs = $student->mealLogs;
+                $totalEnergi = 0;
+                $totalProtein = 0;
+                $totalNatrium = 0;
+                foreach ($logs as $log) {
+                    $totalEnergi += $log->items->sum('energi_kkal');
+                    $totalProtein += $log->items->sum('protein_g');
+                    $totalNatrium += $log->items->sum('natrium_mg');
+                }
+                return [
+                    'id' => $student->id,
+                    'username' => $student->username,
+                    'name' => $student->name,
+                    'email' => $student->email,
+                    'prodi' => $student->prodi,
+                    'total_logs' => $logs->count(),
+                    'total_energi_kkal' => round($totalEnergi, 1),
+                    'total_protein_g' => round($totalProtein, 1),
+                    'total_natrium_mg' => round($totalNatrium, 1),
+                    'last_log_date' => optional($logs->sortByDesc('created_at')->first())->log_date,
+                ];
+            });
+
+        return response()->json(['students' => $students]);
+    }
+
+    // === ADMIN ONLY ENDPOINTS ===
+
+    public function adminUsers(): JsonResponse
+    {
+        $today = now()->toDateString();
+        $usageToday = DB::table('api_usage_logs')
+            ->where('usage_date', $today)
+            ->get()
+            ->groupBy('user_id');
+
+        $users = User::orderBy('role')->orderBy('name')->get()->map(function ($u) use ($usageToday) {
+            $uLogs = $usageToday->get($u->id, collect());
+            return [
+                'id' => $u->id,
+                'username' => $u->username,
+                'name' => $u->name,
+                'email' => $u->email,
+                'role' => $u->role,
+                'prodi' => $u->prodi,
+                'scan_today' => (int) optional($uLogs->firstWhere('feature', 'scan'))->count,
+                'chat_today' => (int) optional($uLogs->firstWhere('feature', 'chat'))->count,
+            ];
+        });
+
+        return response()->json(['users' => $users]);
+    }
+
+    public function createCampusUser(Request $request, UymAuthService $uymAuth): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'email' => 'required|email|max:150',
+            'username' => 'nullable|string|max:40',
+            'role' => 'required|in:admin,dosen,mahasiswa',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        if (!$uymAuth->isAllowedCampusEmail($email)) {
+            $domains = implode(', @', config('nutrilearn.auth.allowed_email_domains', ['uym.ac.id']));
+            return response()->json([
+                'error' => "Email wajib menggunakan domain resmi kampus (@{$domains}).",
+            ], 422);
+        }
+
+        $username = trim((string) ($validated['username'] ?? '')) ?: explode('@', $email)[0];
+        $user = User::updateOrCreate(
+            ['email' => $email],
+            [
+                'name' => trim($validated['name']),
+                'username' => $username,
+                'role' => $validated['role'],
+                'prodi' => 'Ilmu Gizi',
+                'auth_provider' => 'google',
+                'password' => Str::random(32),
+            ]
+        );
+
+        return response()->json(['created' => true, 'user' => $user->only(['id', 'name', 'email', 'role'])], 201);
+    }
+
+    public function updateUserRole(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'role' => 'required|in:admin,dosen,mahasiswa',
+        ]);
+
+        $target = User::findOrFail($id);
+        if ($target->id === $request->user()->id && $validated['role'] !== 'admin') {
+            return response()->json(['error' => 'Admin tidak dapat menurunkan perannya sendiri.'], 422);
+        }
+
+        $target->update(['role' => $validated['role']]);
+        return response()->json(['updated' => true, 'user' => $target->only(['id', 'name', 'role'])]);
+    }
+
+    private function extractFoodKeywords(string $message): string
+    {
+        $clean = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', mb_strtolower($message));
+        $stopwords = [
+            'darimana', 'dari', 'mana', 'saja', 'apa', 'apakah', 'siapa', 'kenapa', 'mengapa',
+            'bagaimana', 'kapan', 'berapa', 'data', 'kamu', 'anda', 'saya', 'aku', 'kita', 'kami',
+            'berasal', 'asal', 'sumber', 'sumbernya', 'halo', 'hai', 'hi', 'hello', 'selamat',
+            'pagi', 'siang', 'sore', 'malam', 'terima', 'kasih', 'makasih', 'tolong', 'bisa',
+            'boleh', 'mau', 'ingin', 'tanya', 'jelaskan', 'sebutkan', 'berikan', 'buatkan',
+            'rekomendasi', 'rekomendasikan', 'carikan', 'yang', 'dan', 'atau', 'di', 'ke',
+            'untuk', 'pada', 'dengan', 'tentang', 'seputar', 'ini', 'itu', 'ya', 'dong', 'sih',
+            'kok', 'ada', 'tidak', 'bukan', 'jangan', 'lebih', 'sangat', 'kalau', 'jika', 'agar',
+            'supaya', 'dalam', 'oleh', 'sebagai', 'adalah', 'merupakan', 'punya', 'milik',
+            'referensi', 'aplikasi', 'nutrilearn', 'database', 'asisten', 'cek', 'batas',
+            'kandungan', 'nilai', 'jumlah', 'total', 'harian', 'profil', 'sesuai', 'bagi',
+            'penderita', 'pasien', 'orang', 'tubuh', 'kesehatan', 'baik', 'sehat', 'aman',
+            'bahan', 'makanan', 'minuman', 'menu', 'porsi', 'penukar', 'pengganti', 'alternatif',
+        ];
+
+        $tokens = preg_split('/\s+/', trim((string) $clean)) ?: [];
+        $kept = array_values(array_filter($tokens, fn ($t) => mb_strlen($t) >= 3 && !in_array($t, $stopwords, true)));
+
+        return implode(' ', array_slice($kept, 0, 6));
+    }
+}

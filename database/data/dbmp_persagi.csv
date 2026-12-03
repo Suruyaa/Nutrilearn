@@ -1,0 +1,165 @@
+﻿golongan,sub_golongan,standar_kalori_kkal,standar_protein_g,standar_lemak_g,standar_karbohidrat_g,bahan_makanan,berat_g,urt,keterangan,tinggi_natrium,tinggi_kalium,tinggi_purin,tinggi_kolesterol,serat_level
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Beras,50,1/2 gls,,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Bihun,50,1/2 gls,,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Biskuit,40,4 bh bsr,Na+,True,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Bubur beras,400,2 gls,,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Crackers,50,5 bh sdg,,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Jagung segar,120,1/2 gls,S++,False,False,False,False,Tinggi
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Kentang,210,2 bj sdg,K+,False,True,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Makaroni,50,1/2 gls,P-,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Mi basah,200,2 gls,Na+ P-,True,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Mi kering,50,1 gls,Na+,True,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Nasi,100,3/4 gls,,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Nasi Tim,200,1 gls,,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Roti putih,70,3 iris,Na+,True,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Singkong,120,1 1/2 ptg,K+ P- S+,False,True,False,False,Sedang
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Talas,125,1/2 bj sdg,S+,False,False,False,False,Sedang
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Tape singkong,100,1 ptg sdg,S++ Pr+,False,False,True,False,Tinggi
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Tepung beras,50,8 sdm,,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Tepung terigu,50,5 sdm,,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Tepung hunkwee,50,10 sdm,,False,False,False,False,
+Golongan 1: Bahan Makanan Sumber Karbohidrat,Karbohidrat,175,4,0,40,Ubi,135,1 bh sdg,S++,False,False,False,False,Tinggi
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Ayam tanpa kulit,40,1 ptg sdg,,False,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Babat,40,1 ptg sdg,Ko+ Pr+,False,False,True,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Daging kerbau,35,1 ptg sdg,,False,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Ikan segar,40,1/3 ekor sdg,,False,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Ikan asin,15,1 ptg kcl,Na+,True,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Ikan teri,15,1 sdm,,False,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Kepiting,50,1/3 gls,,False,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Kerang,90,1/2 gls,Na+ Pr+,True,False,True,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Udang segar,35,5 ekor sdg,Ko+,False,False,False,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Cumi-cumi,45,1 ekor sdg,,False,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Rendah Lemak,50,7,2,0,Putih telur ayam,65,1 1/2 btr,,False,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Lemak Sedang,75,7,5,0,Bakso,170,10 bj sdg,,False,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Lemak Sedang,75,7,5,0,Daging kambing,40,1 ptg sdg,,False,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Lemak Sedang,75,7,5,0,Daging sapi,35,1 ptg sdg,Ko+,False,False,False,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Lemak Sedang,75,7,5,0,Hati ayam,30,1 ptg sdg,Pr+,False,False,True,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Lemak Sedang,75,7,5,0,Hati sapi,35,1 ptg sdg,Ko+ Pr+,False,False,True,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Lemak Sedang,75,7,5,0,Otak,60,1 ptg bsr,Ko+ Pr+,False,False,True,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Lemak Sedang,75,7,5,0,Telur ayam,55,1 btr,Ko+,False,False,False,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Lemak Sedang,75,7,5,0,Telur bebek,50,1 btr,Ko+,False,False,False,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Lemak Sedang,75,7,5,0,Usus sapi,50,1 ptg bsr,Ko+ Pr+,False,False,True,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Tinggi Lemak,150,7,13,0,Ayam dengan kulit,35,1 ptg sdg,Ko+,False,False,False,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Tinggi Lemak,150,7,13,0,Bebek,45,1 ptg sdg,Pr+,False,False,True,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Tinggi Lemak,150,7,13,0,Corned beef,45,3 sdm,Na+,True,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Tinggi Lemak,150,7,13,0,Daging babi,50,1 ptg sdg,Ko+,False,False,False,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Tinggi Lemak,150,7,13,0,Kuning telur ayam,45,4 btr,Ko+,False,False,False,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Tinggi Lemak,150,7,13,0,Sosis,50,1 ptg kcl,Na++,True,False,False,False,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Tinggi Lemak,150,7,13,0,Ham,40,1 1/2 ptg kcl,Na+ Ko+ Pr+,True,False,True,True,
+Golongan 2: Bahan Makanan Sumber Protein Hewani,Tinggi Lemak,150,7,13,0,Sardencis,35,1/2 ptg sdg,Pr+,False,False,True,False,
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Kacang hijau,20,2 sdm,S++,False,False,False,False,Tinggi
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Kacang kedelai,25,2 1/2 sdm,S+,False,False,False,False,Sedang
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Kacang merah,20,2 sdm,S+,False,False,False,False,Sedang
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Kacang tanah,15,2 sdm,S+ Tj+,False,False,False,False,Sedang
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Kacang tolo,20,2 sdm,,False,False,False,False,
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Keju kacang tanah,15,2 sdm,Tj+,False,False,False,False,
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Oncom,40,2 ptg kcl,S++,False,False,False,False,Tinggi
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Tahu,110,1 bj bsr,,False,False,False,False,
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Tempe kedelai,50,2 ptg sdg,S+,False,False,False,False,Sedang
+Golongan 3: Bahan Makanan Sumber Protein Nabati,Protein Nabati,75,5,3,7,Pete segar,55,1/2 gls,,False,False,False,False,
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Gambas/Oyong,100,Secukupnya,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Jamur kuping,100,Secukupnya,S++,False,False,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Ketimun,100,Secukupnya,S+ K+,False,True,False,False,Sedang
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Lobak,100,Secukupnya,S++,False,False,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Labu air,100,Secukupnya,,False,False,False,False,
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Lettuce,100,Secukupnya,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Slada air,100,Secukupnya,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Slada,100,Secukupnya,S+ K+,False,True,False,False,Sedang
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Tomat,100,Secukupnya,,False,False,False,False,
+Golongan 4: Sayuran,Sayuran A (Bebas Kalori),0,0,0,0,Baligo,100,Secukupnya,,False,False,False,False,
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Bayam,100,1 gls,K+,False,True,False,False,
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Bit,100,1 gls,K+,False,True,False,False,
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Buncis,100,1 gls,S++,False,False,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Brokoli,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Caisim,100,1 gls,S++,False,False,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Daun Pakis,100,1 gls,S++,False,False,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Daun kemangi,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Genjer,100,1 gls,,False,False,False,False,
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Jagung muda,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Jantung pisang,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Kol,100,1 gls,S+ K+,False,True,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Kembang kol,100,1 gls,S++ K+,False,True,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Kapri muda,100,1 gls,K+,False,True,False,False,
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Kangkung,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Kucai,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Kacang panjang,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Kecipir,100,1 gls,,False,False,False,False,
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Labu siam,100,1 gls,,False,False,False,False,
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Labu waluh,100,1 gls,K+,False,True,False,False,
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Pare,100,1 gls,S++,False,False,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Pepaya Muda,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Rebung,100,1 gls,S+ K+,False,True,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Sawi,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Toge kacang hijau,100,1 gls,S+ K+,False,True,False,False,Sedang
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Terong,100,1 gls,S++,False,False,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran B,25,1,0,5,Wortel,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Bayam merah,100,1 gls,S+ K+,False,True,False,False,Sedang
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Daun katuk,100,1 gls,S++,False,False,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Daun melinjo,100,1 gls,S++,False,False,False,False,Tinggi
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Daun pepaya,100,1 gls,K+,False,True,False,False,
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Daun singkong,100,1 gls,S+ K+,False,True,False,False,Sedang
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Kacang kapri,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Kluwih,100,1 gls,Ka+,False,True,False,False,
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Melinjo,100,1 gls,,False,False,True,False,
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Nangka muda,100,1 gls,S+,False,False,False,False,Sedang
+Golongan 4: Sayuran,Sayuran C,50,3,0,10,Toge kacang kedelai,100,1 gls,,False,False,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Anggur,165,20 bh sdg,S++ K+,False,True,False,False,Tinggi
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Apel merah,85,1 bh kcl,,False,False,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Belimbing,140,1 bh bsr,S++ K+,False,True,False,False,Tinggi
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Blewah,70,1 ptg sdg,S+,False,False,False,False,Sedang
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Duku,80,9 bh sdg,K+,False,True,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Durian,35,2 bh bsr,,False,False,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Jeruk manis,110,2 bh sdg,K+,False,True,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Jambu air,110,2 bh bsr,S+,False,False,False,False,Sedang
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Jambu biji,100,1 bh bsr,K+,False,True,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Kolang kaling,25,5 bh sdg,S++,False,False,False,False,Tinggi
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Kedondong,120,2 bh sdg,S++,False,False,False,False,Tinggi
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Lychee,15,10 bh,,False,False,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Mangga,90,3/4 bh bsr,,False,False,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Melon,190,1 ptg bsr,S+,False,False,False,False,Sedang
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Pear,85,1/2 bh sdg,S++,False,False,False,False,Tinggi
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Nanas,95,1/4 bh sdg,S++,False,False,False,False,Tinggi
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Nangka masak,45,3 bj sdg,S++,False,False,False,False,Tinggi
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Pisang ambon,50,1 bh,K+,False,True,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Pepaya,110,1 ptg bsr,S++ K+,False,True,False,False,Tinggi
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Rambutan,75,8 bh,,False,False,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Sawo,55,1 bh sdg,,False,False,False,False,
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Semangka,180,2 ptg sdg,S+,False,False,False,False,Sedang
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Sirsak,60,1/2 bh sdg,S+,False,False,False,False,Sedang
+Golongan 5: Buah dan Gula,Buah,50,0,0,12,Salak,65,2 bh sdg,,False,False,False,False,
+Golongan 5: Buah dan Gula,Gula,50,0,0,12,Gula,13,1 sdm,,False,False,False,False,
+Golongan 5: Buah dan Gula,Gula,50,0,0,12,Madu,15,1 sdm,,False,False,False,False,
+Golongan 6: Susu,Susu Tanpa Lemak,75,7,0,10,Susu skim cair,200,1 gls,K+,False,True,False,False,
+Golongan 6: Susu,Susu Tanpa Lemak,75,7,0,10,Tepung susu skim,20,4 sdm,K+,False,True,False,False,
+Golongan 6: Susu,Susu Tanpa Lemak,75,7,0,10,Yogurt non fat,120,2/3 gls,K+,False,True,False,False,
+Golongan 6: Susu,Susu Rendah Lemak,125,7,6,10,Keju,35,1 ptg kcl,Na++ Ko+,True,False,False,True,
+Golongan 6: Susu,Susu Rendah Lemak,125,7,6,10,Susu kambing,165,3/4 gls,K+,False,True,False,False,
+Golongan 6: Susu,Susu Rendah Lemak,125,7,6,10,Susu sapi,200,1 gls,K+,False,True,False,False,
+Golongan 6: Susu,Susu Rendah Lemak,125,7,6,10,Susu kental manis,100,1/2 gls,K+,False,True,False,False,
+Golongan 6: Susu,Susu Rendah Lemak,125,7,6,10,Yogurt susu penuh,200,1 gls,K+,False,True,False,False,
+Golongan 6: Susu,Susu Tinggi Lemak,150,7,10,10,Susu kerbau,100,1/2 gls,K+,False,True,False,False,
+Golongan 6: Susu,Susu Tinggi Lemak,150,7,10,10,Tepung susu penuh,30,6 sdm,K+ Ko+,False,True,False,True,
+Golongan 7: Minyak dan Lemak,Lemak Tidak Jenuh,50,0,5,0,Alpukat,60,1/2 bh bsr,S+ Tj+ K+,False,True,False,False,Sedang
+Golongan 7: Minyak dan Lemak,Lemak Tidak Jenuh,50,0,5,0,Kacang almond,10,7 bj,S+,False,False,False,False,Sedang
+Golongan 7: Minyak dan Lemak,Lemak Tidak Jenuh,50,0,5,0,Minyak jagung,5,1 sdt,,False,False,False,False,
+Golongan 7: Minyak dan Lemak,Lemak Tidak Jenuh,50,0,5,0,Minyak kedelai,5,1 sdt,Tj+,False,False,False,False,
+Golongan 7: Minyak dan Lemak,Lemak Tidak Jenuh,50,0,5,0,Minyak zaitun,5,1 sdt,Tj+,False,False,False,False,
+Golongan 7: Minyak dan Lemak,Lemak Tidak Jenuh,50,0,5,0,Mayones,20,Secukupnya,,False,False,False,False,
+Golongan 7: Minyak dan Lemak,Lemak Tidak Jenuh,50,0,5,0,Margarin jagung,5,1 sdt,,False,False,False,False,
+Golongan 7: Minyak dan Lemak,Lemak Jenuh,50,0,5,0,Kelapa,15,1 ptg kcl,K+,False,True,False,False,
+Golongan 7: Minyak dan Lemak,Lemak Jenuh,50,0,5,0,Lemak babi/sapi,5,1 ptg kcl,,False,False,False,True,
+Golongan 7: Minyak dan Lemak,Lemak Jenuh,50,0,5,0,Mentega,5,1 sdt,,False,False,False,True,
+Golongan 7: Minyak dan Lemak,Lemak Jenuh,50,0,5,0,Minyak kelapa,5,1 sdt,,False,False,False,False,
+Golongan 7: Minyak dan Lemak,Lemak Jenuh,50,0,5,0,Minyak kelapa sawit,5,1 sdt,,False,False,False,False,
+Golongan 7: Minyak dan Lemak,Lemak Jenuh,50,0,5,0,Santan,40,1/3 gls,K+,False,True,False,False,
+Golongan 7: Minyak dan Lemak,Lemak Jenuh,50,0,5,0,Keju krim,15,1 ptg kcl,,False,False,False,True,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Agar-agar,0,Secukupnya,,False,False,False,False,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Gelatin,0,Secukupnya,,False,False,False,False,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Air Kaldu,0,Secukupnya,,False,False,False,False,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Kecap,0,Secukupnya,Na+,True,False,False,False,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Air mineral,0,Secukupnya,,False,False,False,False,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Kopi,0,Secukupnya,,False,False,False,False,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Cuka,0,Secukupnya,,False,False,False,False,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Teh,0,Secukupnya,,False,False,False,False,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Gula alternatif aspartam,0,Secukupnya,,False,False,False,False,
+Golongan 8: Makanan Tanpa Kalori,Bebas Kalori,0,0,0,0,Gula alternatif sakarin,0,Secukupnya,,False,False,False,False,

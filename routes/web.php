@@ -1,0 +1,54 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\NutrilearnController;
+use Illuminate\Support\Facades\Route;
+
+// Public Landing, API Docs & Auth Routes (Google OAuth Kampus + Local Admin Fallback)
+Route::get('/', [AuthController::class, 'showLanding'])->name('landing');
+Route::view('/docs', 'docs')->name('docs');
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::get('/api/news', [AuthController::class, 'news'])->middleware('throttle:60,1')->name('api.news');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
+Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->middleware('throttle:20,1')->name('auth.google');
+Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->middleware('throttle:20,1')->name('auth.google.callback');
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+// Protected Application Routes (Wajib Login untuk Semua Fitur)
+Route::middleware('auth')->group(function () {
+    Route::get('/menu', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'menu'))->name('home');
+    Route::get('/scan', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'scan'));
+    Route::get('/chatbot', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'chat'));
+    Route::get('/riwayat', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'logs'));
+    Route::get('/rekap', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'recap'))->middleware('role:admin,dosen');
+    Route::get('/audit', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'memory'))->middleware('role:admin,dosen');
+    Route::get('/akun', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'admin'))->middleware('role:admin');
+
+    Route::prefix('api')->group(function () {
+        // Semua role (mahasiswa, dosen, admin)
+        Route::get('/foods/search', [NutrilearnController::class, 'searchFoods']);
+        Route::get('/akg', [NutrilearnController::class, 'listAkg']);
+        Route::post('/profile/akg', [NutrilearnController::class, 'updateAkgProfile']);
+        Route::post('/menu/calculate', [NutrilearnController::class, 'calculateMenu']);
+        Route::post('/menu/save', [NutrilearnController::class, 'saveMealLog']);
+        Route::get('/menu/logs', [NutrilearnController::class, 'listMealLogs']);
+        Route::post('/scan', [NutrilearnController::class, 'scanFood']);
+        Route::post('/scan/confirm', [NutrilearnController::class, 'confirmScan']);
+        Route::post('/chat', [NutrilearnController::class, 'chat']);
+
+        // Khusus Dosen / Ahli Gizi & Admin
+        Route::middleware('role:admin,dosen')->group(function () {
+            Route::get('/memory', [NutrilearnController::class, 'listMemory']);
+            Route::delete('/memory/{id}', [NutrilearnController::class, 'deleteMemory']);
+            Route::post('/memory/process-now', [NutrilearnController::class, 'runLearningNow']);
+            Route::get('/dosen/recap', [NutrilearnController::class, 'dosenRecap']);
+        });
+
+        // Khusus Admin
+        Route::middleware('role:admin')->group(function () {
+            Route::get('/admin/users', [NutrilearnController::class, 'adminUsers']);
+            Route::post('/admin/users', [NutrilearnController::class, 'createCampusUser']);
+            Route::patch('/admin/users/{id}/role', [NutrilearnController::class, 'updateUserRole']);
+        });
+    });
+});
