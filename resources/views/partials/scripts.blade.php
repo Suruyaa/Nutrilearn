@@ -32,6 +32,14 @@
                 calcResult: null,
                 calcRequestId: 0,
                 calculatingMenu: false,
+                animRaf: null,
+                anim: {
+                    energi: 0, natrium: 0, protein: 0, kalium: 0,
+                    tEnergi: 0, tNatrium: 0, tProtein: 0, tKalium: 0,
+                    pEnergi: 0, pNatrium: 0, pProtein: 0, pKalium: 0,
+                    serat: 0, kalsium: 0, besi: 0, vitC: 0,
+                    pSerat: 0, pKalsium: 0, pBesi: 0, pVitC: 0,
+                },
                 myLogs: [],
                 loadingLogs: false,
 
@@ -76,8 +84,66 @@
                         const def = this.akgList.find(a => a.kategori === 'Laki-laki' && a.kelompok_umur.includes('19 - 29'));
                         this.selectedAkgId = def ? def.id : (this.akgList[0]?.id ?? null);
                     }
+                    this.syncAnimatedMetrics(true);
                     await this.restoreMenuDraft();
                     this.loadTabData(this.tab);
+                },
+
+                syncAnimatedMetrics(instant = false) {
+                    const akg = this.selectedAkg();
+                    const t = this.calcResult?.totals || null;
+                    const p = this.calcResult?.akg_evaluation?.percentages || null;
+
+                    const target = {
+                        energi: t ? Number(t.energi_kkal || 0) : 0,
+                        natrium: t ? Number(t.natrium_mg || 0) : 0,
+                        protein: t ? Number(t.protein_total_g || 0) : 0,
+                        kalium: t ? Number(t.kalium_mg || 0) : 0,
+                        tEnergi: akg ? Number(akg.energi_kkal || 0) : 0,
+                        tNatrium: akg ? Number(akg.natrium_mg || 0) : 0,
+                        tProtein: akg ? Number(akg.protein_g || 0) : 0,
+                        tKalium: akg ? Number(akg.kalium_mg || 0) : 0,
+                        pEnergi: p ? Number(p.energi_kkal || 0) : 0,
+                        pNatrium: p ? Number(p.natrium_mg || 0) : 0,
+                        pProtein: p ? Number(p.protein_total_g || 0) : 0,
+                        pKalium: p ? Number(p.kalium_mg || 0) : 0,
+                        serat: t ? Number(t.serat_g || 0) : 0,
+                        kalsium: t ? Number(t.kalsium_mg || 0) : 0,
+                        besi: t ? Number(t.besi_mg || 0) : 0,
+                        vitC: t ? Number(t.vit_c_mg || 0) : 0,
+                        pSerat: p ? Number(p.serat_g || 0) : 0,
+                        pKalsium: p ? Number(p.kalsium_mg || 0) : 0,
+                        pBesi: p ? Number(p.besi_mg || 0) : 0,
+                        pVitC: p ? Number(p.vit_c_mg || 0) : 0,
+                    };
+
+                    if (this.animRaf) cancelAnimationFrame(this.animRaf);
+                    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    if (instant || reduced) {
+                        Object.assign(this.anim, target);
+                        return;
+                    }
+
+                    const start = { ...this.anim };
+                    const keys = Object.keys(target);
+                    const duration = 420;
+                    const t0 = performance.now();
+
+                    const step = (now) => {
+                        const raw = Math.min(1, (now - t0) / duration);
+                        const eased = 1 - Math.pow(1 - raw, 3);
+                        for (let i = 0; i < keys.length; i++) {
+                            const k = keys[i];
+                            this.anim[k] = start[k] + (target[k] - start[k]) * eased;
+                        }
+                        if (raw < 1) {
+                            this.animRaf = requestAnimationFrame(step);
+                        } else {
+                            Object.assign(this.anim, target);
+                            this.animRaf = null;
+                        }
+                    };
+                    this.animRaf = requestAnimationFrame(step);
                 },
 
                 persistMenuDraft() {
@@ -122,6 +188,7 @@
                     this.menuItems = [];
                     this.calcResult = null;
                     this.calcRequestId++;
+                    this.syncAnimatedMetrics();
                     try { localStorage.removeItem(draftKey); } catch (_) {}
                 },
 
@@ -152,6 +219,7 @@
                 },
 
                 async saveAkgAndRecalculate() {
+                    this.syncAnimatedMetrics();
                     if (this.selectedAkgId) {
                         await fetch('/api/profile/akg', {
                             method: 'POST',
@@ -216,6 +284,7 @@
                     if (this.menuItems.length === 0) {
                         this.calcResult = null;
                         this.calculatingMenu = false;
+                        this.syncAnimatedMetrics();
                         return;
                     }
                     this.calculatingMenu = true;
@@ -228,6 +297,7 @@
                         const data = await res.json();
                         if (reqId !== this.calcRequestId) return;
                         this.calcResult = data;
+                        this.syncAnimatedMetrics();
                     } finally {
                         if (reqId === this.calcRequestId) this.calculatingMenu = false;
                     }
@@ -344,6 +414,7 @@
                     this.menuItems = validItems;
                     this.calcResult = data.calculation;
                     this.persistMenuDraft();
+                    this.syncAnimatedMetrics();
                     this.clearScan();
                     this.switchTab('menu');
                 },

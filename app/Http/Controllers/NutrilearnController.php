@@ -76,7 +76,11 @@ class NutrilearnController extends Controller
 
     public function listAkg(): JsonResponse
     {
-        $akg = AkgStandard::all(['id', 'kategori', 'kelompok_umur', 'energi_kkal', 'protein_g', 'lemak_total_g', 'karbohidrat_g', 'serat_g', 'natrium_mg', 'kalium_mg']);
+        $akg = AkgStandard::all([
+            'id', 'kategori', 'kelompok_umur', 'energi_kkal', 'protein_g',
+            'lemak_total_g', 'karbohidrat_g', 'serat_g', 'natrium_mg', 'kalium_mg',
+            'kalsium_mg', 'besi_mg', 'vit_c_mg',
+        ]);
         return response()->json($akg);
     }
 
