@@ -30,6 +30,7 @@
                 mealType: 'siang',
                 menuItems: [],
                 calcResult: null,
+                showFullNutritionModal: false,
                 calcRequestId: 0,
                 calculatingMenu: false,
                 animRaf: null,
@@ -309,6 +310,29 @@
                     this.toast.type = type;
                     this.toast.visible = true;
                     this.toast.timer = setTimeout(() => { this.toast.visible = false; }, 3200);
+                },
+
+                async copyFullNutrition() {
+                    if (!this.calcResult) return;
+                    const t = this.calcResult.totals;
+                    const m = this.calcResult.macro_energy_percent || {};
+                    const prof = this.selectedAkg();
+                    const text = [
+                        `Total Analisis Gizi — Nutrilearn UYM`,
+                        prof ? `Profil AKG: ${prof.kategori} (${prof.kelompok_umur})` : '',
+                        `Energi: ${t.energi_kkal} kkal | Air: ${t.air_g} g`,
+                        `Protein: ${t.protein_total_g} g (${m.protein_pct ?? 0}%) | Lemak: ${t.lemak_g} g (${m.lemak_pct ?? 0}%) | Karbohidrat: ${t.karbohidrat_g} g (${m.karbohidrat_pct ?? 0}%)`,
+                        `Serat: ${t.serat_g} g`,
+                        `Natrium: ${t.natrium_mg} mg | Kalium: ${t.kalium_mg} mg | Rasio Na:K: ${this.calcResult.na_k_ratio ?? '-'}`,
+                        `Kalsium: ${t.kalsium_mg} mg | Fosfor: ${t.fosfor_mg} mg | Magnesium: ${t.magnesium_mg} mg | Besi: ${t.besi_mg} mg | Seng: ${t.seng_mg} mg | Tembaga: ${t.tembaga_mg} mg | Selenium: ${t.selenium_mcg} mcg`,
+                        `Vit A: ${t.vit_a_mcg} mcg | Karoten: ${t.karoten_total_mcg ?? 0} mcg | B1: ${t.thiamin_b1_mg} mg | B2: ${t.riboflavin_b2_mg} mg | B3: ${t.niasin_b3_mg} mg | Folat: ${t.folat_mcg} mcg | B12: ${t.vit_b12_mcg} mcg | Vit C: ${t.vit_c_mg} mg | Vit D: ${t.vit_d_mcg} mcg | Vit E: ${t.vit_e_mg} mg | Vit K: ${t.vit_k_mcg} mcg`,
+                    ].filter(Boolean).join('\n');
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        this.showToast('Ringkasan 28 zat gizi berhasil disalin!');
+                    } catch (_) {
+                        this.showToast('Gagal menyalin ke clipboard.', 'error');
+                    }
                 },
 
                 async saveMealLog() {

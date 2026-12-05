@@ -148,9 +148,16 @@
                             <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                                     <h2 class="font-bold text-slate-900">Rincian Zat Gizi Mikro</h2>
-                                    <template x-if="selectedAkg()">
-                                        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-[#2536B8]" x-text="`${selectedAkg().kategori} • ${selectedAkg().kelompok_umur}`"></span>
-                                    </template>
+                                    <div class="flex items-center gap-2">
+                                        <template x-if="selectedAkg()">
+                                            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-[#2536B8]" x-text="`${selectedAkg().kategori} • ${selectedAkg().kelompok_umur}`"></span>
+                                        </template>
+                                        <button type="button" x-show="calcResult" @click="showFullNutritionModal = true"
+                                                class="text-[11px] font-semibold px-2.5 py-1 rounded-lg nutri-solid-blue hover:opacity-90 text-white btn-press"
+                                                style="display: none;">
+                                            Data Lengkap
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <template x-if="!calcResult && calculatingMenu">

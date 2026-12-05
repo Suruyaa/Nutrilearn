@@ -160,12 +160,13 @@
          x-transition:leave="transition ease-in duration-150"
          x-transition:leave-start="opacity-100 translate-y-0 scale-100"
          x-transition:leave-end="opacity-0 translate-y-2 scale-95"
-         class="fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl shadow-slate-900/20 border border-slate-700/60 flex items-center gap-3 text-xs font-medium"
+         class="fixed bottom-5 right-5 z-50 max-w-sm bg-white text-slate-800 px-4 py-3 rounded-2xl shadow-lg shadow-slate-900/10 border border-slate-200/90 flex items-center gap-3 text-xs font-semibold"
          style="display: none;">
-        <span class="w-2 h-2 rounded-full shrink-0" :class="toast.type === 'error' ? 'bg-rose-400' : 'bg-emerald-400'"></span>
+        <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="toast.type === 'error' ? 'bg-rose-500' : 'bg-[#059669]'"></span>
         <span x-text="toast.message"></span>
     </div>
 
+    @include('partials.modals.full-nutrition')
     @include('partials.scripts')
 </body>
 </html>

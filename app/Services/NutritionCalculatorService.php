@@ -12,8 +12,8 @@ class NutritionCalculatorService
         'energi_kkal', 'air_g', 'protein_total_g', 'protein_hewani_g', 'protein_nabati_g',
         'lemak_g', 'karbohidrat_g', 'serat_g', 'kalsium_mg', 'fosfor_mg', 'besi_mg',
         'magnesium_mg', 'natrium_mg', 'kalium_mg', 'tembaga_mg', 'seng_mg', 'selenium_mcg',
-        'vit_a_mcg', 'thiamin_b1_mg', 'riboflavin_b2_mg', 'niasin_b3_mg', 'vit_c_mg',
-        'folat_mcg', 'vit_b12_mcg', 'vit_d_mcg', 'vit_e_mg', 'vit_k_mcg',
+        'vit_a_mcg', 'karoten_total_mcg', 'thiamin_b1_mg', 'riboflavin_b2_mg', 'niasin_b3_mg',
+        'vit_c_mg', 'folat_mcg', 'vit_b12_mcg', 'vit_d_mcg', 'vit_e_mg', 'vit_k_mcg',
     ];
 
     /**
@@ -137,8 +137,20 @@ class NutritionCalculatorService
             $warnings[] = "Peringatan DBMP ({$flag}): ditemukan pada {$uniqueNames}.";
         }
 
+        $macroKcal = ($totals['protein_total_g'] * 4.0) + ($totals['lemak_g'] * 9.0) + ($totals['karbohidrat_g'] * 4.0);
+        $macroEnergyPercent = $macroKcal > 0 ? [
+            'protein_pct' => round((($totals['protein_total_g'] * 4.0) / $macroKcal) * 100, 1),
+            'lemak_pct' => round((($totals['lemak_g'] * 9.0) / $macroKcal) * 100, 1),
+            'karbohidrat_pct' => round((($totals['karbohidrat_g'] * 4.0) / $macroKcal) * 100, 1),
+        ] : [
+            'protein_pct' => 0.0,
+            'lemak_pct' => 0.0,
+            'karbohidrat_pct' => 0.0,
+        ];
+
         return [
             'totals' => $totals,
+            'macro_energy_percent' => $macroEnergyPercent,
             'na_k_ratio' => $naKRatio,
             'akg_evaluation' => $akgEval,
             'warnings' => $warnings,
