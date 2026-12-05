@@ -19,12 +19,12 @@ class FoodTkpi extends Model
 
         $lower = mb_strtolower($query);
 
-        // MariaDB FULLTEXT search ranked so exact & prefix matches (e.g. "Nasi") appear first
+        // MariaDB FULLTEXT search ranked: exact/prefix match first, then complete TKPI 2019 Cetak rows before Panganku
         $results = static::query()
             ->select($columns)
             ->whereRaw('MATCH(nama_pangan, nama_latin, kelompok) AGAINST(? IN NATURAL LANGUAGE MODE)', [$query])
             ->orderByRaw(
-                'CASE WHEN LOWER(nama_pangan) = ? THEN 0 WHEN LOWER(nama_pangan) LIKE ? THEN 1 ELSE 2 END, LENGTH(nama_pangan) ASC',
+                "CASE WHEN LOWER(nama_pangan) = ? THEN 0 WHEN LOWER(nama_pangan) LIKE ? THEN 1 ELSE 2 END, CASE WHEN sumber_data LIKE 'TKPI%' THEN 0 ELSE 1 END, LENGTH(nama_pangan) ASC",
                 [$lower, $lower . '%']
             )
             ->limit($limit)
@@ -36,7 +36,7 @@ class FoodTkpi extends Model
                 ->where('nama_pangan', 'LIKE', "%{$query}%")
                 ->orWhere('kode_pangan', 'LIKE', "{$query}%")
                 ->orderByRaw(
-                    'CASE WHEN LOWER(nama_pangan) = ? THEN 0 WHEN LOWER(nama_pangan) LIKE ? THEN 1 ELSE 2 END, LENGTH(nama_pangan) ASC',
+                    "CASE WHEN LOWER(nama_pangan) = ? THEN 0 WHEN LOWER(nama_pangan) LIKE ? THEN 1 ELSE 2 END, CASE WHEN sumber_data LIKE 'TKPI%' THEN 0 ELSE 1 END, LENGTH(nama_pangan) ASC",
                     [$lower, $lower . '%']
                 )
                 ->limit($limit)
