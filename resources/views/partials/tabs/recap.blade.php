@@ -15,7 +15,20 @@
                                     <th class="py-2.5 px-3">Log Terakhir</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100">
+                            <tbody class="divide-y divide-slate-100" x-show="loadingRecap" style="display: none;">
+                                <template x-for="n in 4" :key="'recap-sk-' + n">
+                                    <tr class="animate-pulse">
+                                        <td class="py-3 px-3"><div class="h-3 w-16 bg-slate-200 rounded"></div></td>
+                                        <td class="py-3 px-3"><div class="h-3.5 w-32 bg-slate-200 rounded"></div></td>
+                                        <td class="py-3 px-3"><div class="h-3 w-8 bg-slate-200 rounded"></div></td>
+                                        <td class="py-3 px-3"><div class="h-3 w-16 bg-slate-200 rounded"></div></td>
+                                        <td class="py-3 px-3"><div class="h-3 w-12 bg-slate-200 rounded"></div></td>
+                                        <td class="py-3 px-3"><div class="h-3 w-14 bg-slate-200 rounded"></div></td>
+                                        <td class="py-3 px-3"><div class="h-3 w-20 bg-slate-200 rounded"></div></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                            <tbody class="divide-y divide-slate-100" x-show="!loadingRecap">
                                 <template x-for="s in recapStudents" :key="s.id">
                                     <tr>
                                         <td class="py-2.5 px-3 font-mono text-xs" x-text="s.username || '-'"></td>
@@ -23,7 +36,7 @@
                                         <td class="py-2.5 px-3" x-text="s.total_logs"></td>
                                         <td class="py-2.5 px-3" x-text="`${s.total_energi_kkal} kkal`"></td>
                                         <td class="py-2.5 px-3" x-text="`${s.total_protein_g} g`"></td>
-                                        <td class="py-2.5 px-3 text-rose-600 font-medium" x-text="`${s.total_natrium_mg} mg`"></td>
+                                        <td class="py-2.5 px-3 font-medium" :class="Number(s.total_natrium_mg) > 1500 ? 'text-rose-600' : 'text-slate-700'" x-text="`${s.total_natrium_mg} mg`"></td>
                                         <td class="py-2.5 px-3 text-xs text-slate-500" x-text="s.last_log_date || '-'"></td>
                                     </tr>
                                 </template>

@@ -58,6 +58,18 @@
                                     </div>
                                 </div>
 
+                                <div class="mt-3 space-y-2.5 animate-pulse" x-show="searchingFoods && searchResults.length === 0" style="display: none;">
+                                    <template x-for="n in 3" :key="n">
+                                        <div class="py-2 flex items-center justify-between gap-3">
+                                            <div class="space-y-1.5 flex-1">
+                                                <div class="h-3.5 w-2/3 bg-slate-200 rounded-md"></div>
+                                                <div class="h-2.5 w-1/2 bg-slate-100 rounded-md"></div>
+                                            </div>
+                                            <div class="h-7 w-16 bg-slate-200 rounded-lg shrink-0"></div>
+                                        </div>
+                                    </template>
+                                </div>
+
                                 <div class="mt-3 divide-y divide-slate-100 max-h-64 overflow-y-auto" x-show="searchResults.length > 0">
                                     <template x-for="f in searchResults" :key="f.kode_pangan">
                                         <div class="py-2.5 flex items-center justify-between gap-2 text-sm">
@@ -111,7 +123,18 @@
                             <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
                                 <h2 class="font-bold text-slate-900 mb-4">Rincian Zat Gizi Mikro</h2>
 
-                                <template x-if="!calcResult">
+                                <template x-if="!calcResult && calculatingMenu">
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 animate-pulse">
+                                        <template x-for="n in 9" :key="n">
+                                            <div class="space-y-1.5 py-1">
+                                                <div class="h-2.5 w-14 bg-slate-200 rounded"></div>
+                                                <div class="h-3.5 w-16 bg-slate-200 rounded"></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <template x-if="!calcResult && !calculatingMenu">
                                     <p class="text-sm text-slate-400 py-8 text-center">Tambahkan minimal 1 bahan makanan untuk melihat rincian gizi dan peringatan klinis.</p>
                                 </template>
 

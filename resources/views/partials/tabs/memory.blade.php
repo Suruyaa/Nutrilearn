@@ -11,10 +11,20 @@
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
                             <h3 class="font-bold text-sm text-slate-800 mb-3">Hidangan Tersimpan</h3>
-                            <template x-if="memoryData.verified_dishes.length === 0">
+                            <template x-if="loadingMemory">
+                                <div class="space-y-2 animate-pulse">
+                                    <template x-for="n in 3" :key="n">
+                                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/70 space-y-1.5">
+                                            <div class="h-3.5 w-1/2 bg-slate-200 rounded"></div>
+                                            <div class="h-2.5 w-3/4 bg-slate-200/70 rounded"></div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                            <template x-if="!loadingMemory && memoryData.verified_dishes.length === 0">
                                 <p class="text-xs text-slate-400 py-6 text-center">Belum ada hidangan tersimpan.</p>
                             </template>
-                            <div class="space-y-2">
+                            <div class="space-y-2" x-show="!loadingMemory">
                                 <template x-for="d in memoryData.verified_dishes" :key="d.id">
                                     <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs flex items-start justify-between gap-2">
                                         <div>
@@ -29,10 +39,20 @@
 
                         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
                             <h3 class="font-bold text-sm text-slate-800 mb-3">Antrean Pemrosesan</h3>
-                            <template x-if="memoryData.learning_queue.length === 0">
+                            <template x-if="loadingMemory">
+                                <div class="space-y-2 animate-pulse">
+                                    <template x-for="n in 3" :key="n">
+                                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/70 space-y-1.5">
+                                            <div class="h-3.5 w-2/5 bg-slate-200 rounded"></div>
+                                            <div class="h-2.5 w-2/3 bg-slate-200/70 rounded"></div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                            <template x-if="!loadingMemory && memoryData.learning_queue.length === 0">
                                 <p class="text-xs text-slate-400 py-6 text-center">Antrean kosong.</p>
                             </template>
-                            <div class="space-y-2">
+                            <div class="space-y-2" x-show="!loadingMemory">
                                 <template x-for="q in memoryData.learning_queue" :key="q.id">
                                     <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs">
                                         <div class="flex justify-between font-semibold text-slate-800">

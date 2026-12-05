@@ -31,7 +31,9 @@
                 menuItems: [],
                 calcResult: null,
                 calcRequestId: 0,
+                calculatingMenu: false,
                 myLogs: [],
+                loadingLogs: false,
 
                 scanFile: null,
                 scanPreviewUrl: null,
@@ -50,8 +52,11 @@
                 ],
 
                 recapStudents: [],
+                loadingRecap: false,
                 memoryData: { verified_dishes: [], learning_queue: [] },
+                loadingMemory: false,
                 adminUsers: [],
+                loadingAdminUsers: false,
                 newUser: { name: '', email: '', role: 'dosen' },
                 newUserMsg: '',
                 newUserError: false,
@@ -202,16 +207,22 @@
                     const reqId = ++this.calcRequestId;
                     if (this.menuItems.length === 0) {
                         this.calcResult = null;
+                        this.calculatingMenu = false;
                         return;
                     }
-                    const res = await fetch('/api/menu/calculate', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-                        body: JSON.stringify({ akg_standard_id: this.selectedAkgId, items: this.menuItems }),
-                    });
-                    const data = await res.json();
-                    if (reqId !== this.calcRequestId) return;
-                    this.calcResult = data;
+                    this.calculatingMenu = true;
+                    try {
+                        const res = await fetch('/api/menu/calculate', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                            body: JSON.stringify({ akg_standard_id: this.selectedAkgId, items: this.menuItems }),
+                        });
+                        const data = await res.json();
+                        if (reqId !== this.calcRequestId) return;
+                        this.calcResult = data;
+                    } finally {
+                        if (reqId === this.calcRequestId) this.calculatingMenu = false;
+                    }
                 },
 
                 showToast(message, type = 'success') {
@@ -238,8 +249,13 @@
                 },
 
                 async loadMyLogs() {
-                    const res = await fetch('/api/menu/logs');
-                    this.myLogs = await res.json();
+                    this.loadingLogs = true;
+                    try {
+                        const res = await fetch('/api/menu/logs');
+                        this.myLogs = await res.json();
+                    } finally {
+                        this.loadingLogs = false;
+                    }
                 },
 
                 clearScan() {
@@ -394,14 +410,24 @@
                 },
 
                 async loadRecap() {
-                    const res = await fetch('/api/dosen/recap');
-                    const data = await res.json();
-                    this.recapStudents = data.students || [];
+                    this.loadingRecap = true;
+                    try {
+                        const res = await fetch('/api/dosen/recap');
+                        const data = await res.json();
+                        this.recapStudents = data.students || [];
+                    } finally {
+                        this.loadingRecap = false;
+                    }
                 },
 
                 async loadMemory() {
-                    const res = await fetch('/api/memory');
-                    this.memoryData = await res.json();
+                    this.loadingMemory = true;
+                    try {
+                        const res = await fetch('/api/memory');
+                        this.memoryData = await res.json();
+                    } finally {
+                        this.loadingMemory = false;
+                    }
                 },
 
                 async deleteMemory(id) {
@@ -424,9 +450,14 @@
                 },
 
                 async loadAdminUsers() {
-                    const res = await fetch('/api/admin/users');
-                    const data = await res.json();
-                    this.adminUsers = data.users || [];
+                    this.loadingAdminUsers = true;
+                    try {
+                        const res = await fetch('/api/admin/users');
+                        const data = await res.json();
+                        this.adminUsers = data.users || [];
+                    } finally {
+                        this.loadingAdminUsers = false;
+                    }
                 },
 
                 async addCampusUser() {

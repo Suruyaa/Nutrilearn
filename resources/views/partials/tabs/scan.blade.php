@@ -44,11 +44,31 @@
                     <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
                         <h2 class="font-bold text-slate-900">Konfirmasi Bahan & Porsi</h2>
 
-                        <template x-if="!scanResult">
+                        <template x-if="scanning">
+                            <div class="space-y-4 animate-pulse">
+                                <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-2">
+                                    <div class="h-4 w-1/2 bg-emerald-200/80 rounded-md"></div>
+                                    <div class="h-3 w-4/5 bg-emerald-200/50 rounded-md"></div>
+                                </div>
+                                <div class="space-y-2.5">
+                                    <template x-for="n in 4" :key="n">
+                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3">
+                                            <div class="space-y-1.5 flex-1">
+                                                <div class="h-3.5 w-1/2 bg-slate-200 rounded"></div>
+                                                <div class="h-2.5 w-1/3 bg-slate-200/70 rounded"></div>
+                                            </div>
+                                            <div class="h-8 w-20 bg-slate-200 rounded-lg shrink-0"></div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+
+                        <template x-if="!scanning && !scanResult">
                             <p class="text-sm text-slate-400 py-10 text-center">Unggah foto makanan di sebelah kiri untuk melihat komponen bahan penyusunnya.</p>
                         </template>
 
-                        <template x-if="scanResult">
+                        <template x-if="!scanning && scanResult">
                             <div class="space-y-4">
                                 <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-100">
                                     <div class="font-bold uym-text-blue" x-text="scanResult.dish_name"></div>

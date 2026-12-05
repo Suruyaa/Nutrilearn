@@ -42,7 +42,20 @@
                                     <th class="py-2.5 px-3">Peran</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100">
+                            <tbody class="divide-y divide-slate-100" x-show="loadingAdminUsers" style="display: none;">
+                                <template x-for="n in 4" :key="'admin-sk-' + n">
+                                    <tr class="animate-pulse">
+                                        <td class="py-3 px-3"><div class="h-3 w-16 bg-slate-200 rounded"></div></td>
+                                        <td class="py-3 px-3 space-y-1.5">
+                                            <div class="h-3.5 w-32 bg-slate-200 rounded"></div>
+                                            <div class="h-2.5 w-44 bg-slate-100 rounded"></div>
+                                        </td>
+                                        <td class="py-3 px-3"><div class="h-3 w-24 bg-slate-200 rounded"></div></td>
+                                        <td class="py-3 px-3"><div class="h-7 w-24 bg-slate-200 rounded-lg"></div></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                            <tbody class="divide-y divide-slate-100" x-show="!loadingAdminUsers">
                                 <template x-for="u in adminUsers" :key="u.id">
                                     <tr>
                                         <td class="py-2.5 px-3 font-mono text-xs" x-text="u.username || '-'"></td>
