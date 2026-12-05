@@ -1,0 +1,145 @@
+                <!-- TAB 1: MENU COMPOSER -->
+                <section x-show="tab === 'menu'" class="space-y-6 panel-enter">
+                    <!-- 4 LMS-Style Summary Metric Cards -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-sm flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-xs text-slate-500 font-medium">Energi</div>
+                                <div class="text-lg sm:text-xl font-bold text-slate-900 mt-1 truncate" x-text="calcResult ? `${calcResult.totals.energi_kkal}` : '0'"></div>
+                                <div class="text-[11px] text-slate-400 truncate" x-text="calcResult?.akg_evaluation ? `${calcResult.akg_evaluation.percentages.energi_kkal}% AKG` : 'kkal'"></div>
+                            </div>
+                            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
+                            <div>
+                                <div class="text-xs text-slate-500 font-medium">Natrium (Na)</div>
+                                <div class="text-xl font-bold text-slate-900 mt-1" x-text="calcResult ? `${calcResult.totals.natrium_mg}` : '0'"></div>
+                                <div class="text-[11px] text-rose-500 font-medium" x-text="calcResult?.akg_evaluation ? `${calcResult.akg_evaluation.percentages.natrium_mg}% AKG` : 'mg'"></div>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
+                            <div>
+                                <div class="text-xs text-slate-500 font-medium">Protein</div>
+                                <div class="text-xl font-bold text-slate-900 mt-1" x-text="calcResult ? `${calcResult.totals.protein_total_g}g` : '0g'"></div>
+                                <div class="text-[11px] text-slate-400" x-text="calcResult ? `L ${calcResult.totals.lemak_g}g • KH ${calcResult.totals.karbohidrat_g}g` : 'Makronutrien'"></div>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
+                            <div>
+                                <div class="text-xs text-slate-500 font-medium">Kalium & Na:K</div>
+                                <div class="text-xl font-bold text-slate-900 mt-1" x-text="calcResult ? `${calcResult.totals.kalium_mg}` : '0'"></div>
+                                <div class="text-[11px] text-amber-600 font-medium" x-text="calcResult ? `Rasio Na:K ${calcResult.na_k_ratio ?? '-'}` : 'mg'"></div>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-amber-400 text-white flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <div class="lg:col-span-7 space-y-5">
+                            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                                <h2 class="font-bold text-slate-900 mb-3">Cari Bahan Makanan</h2>
+                                <div class="relative">
+                                    <input type="text" x-model="searchQuery" @input.debounce.180ms="searchFoods()" placeholder="Ketik min. 2 huruf, mis. nasi, sate sapi, tempe..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 pr-10 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+                                    <div x-show="searchingFoods" class="absolute right-3 top-1/2 -translate-y-1/2" style="display: none;">
+                                        <svg class="animate-spin h-4 w-4 text-emerald-600" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+                                    </div>
+                                </div>
+
+                                <div class="mt-3 divide-y divide-slate-100 max-h-64 overflow-y-auto" x-show="searchResults.length > 0">
+                                    <template x-for="f in searchResults" :key="f.kode_pangan">
+                                        <div class="py-2.5 flex items-center justify-between gap-2 text-sm">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="font-semibold text-slate-800" x-text="f.nama_pangan"></div>
+                                                <div class="text-xs text-slate-500 mt-0.5" x-text="`${f.energi_kkal} kkal • P ${f.protein_total_g}g • L ${f.lemak_g}g • KH ${f.karbohidrat_g}g • Na ${f.natrium_mg}mg`"></div>
+                                            </div>
+                                            <button @click="addFoodToMenu(f)" class="shrink-0 px-3 py-1.5 uym-blue uym-blue-hover text-white rounded-lg text-xs font-semibold btn-press">+ Tambah</button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                    <h2 class="font-bold text-slate-900">Daftar Komposisi Menu</h2>
+                                    <div class="flex items-center gap-2">
+                                        <select x-model="mealType" @change="persistMenuDraft()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50">
+                                            <option value="pagi">Sarapan</option>
+                                            <option value="siang">Makan Siang</option>
+                                            <option value="malam">Makan Malam</option>
+                                            <option value="selingan">Selingan</option>
+                                        </select>
+                                        <button type="button" x-show="menuItems.length > 0" @click="clearMenuDraft()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 text-xs font-medium btn-press" style="display: none;">Bersihkan</button>
+                                        <button @click="saveMealLog()" :disabled="menuItems.length === 0" class="px-3.5 py-1.5 uym-blue uym-blue-hover disabled:opacity-40 text-white rounded-lg text-xs font-semibold btn-press">Simpan Log</button>
+                                    </div>
+                                </div>
+
+                                <template x-if="menuItems.length === 0">
+                                    <p class="text-sm text-slate-400 text-center py-8">Belum ada bahan makanan dipilih. Cari bahan di atas atau gunakan fitur Scan Makanan.</p>
+                                </template>
+
+                                <div class="space-y-2">
+                                    <template x-for="(item, idx) in menuItems" :key="item.uid">
+                                        <div class="flex items-center justify-between gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200/70">
+                                            <div class="min-w-0">
+                                                <div class="text-sm font-semibold text-slate-800 truncate" x-text="item.nama_pangan"></div>
+                                            </div>
+                                            <div class="flex items-center gap-2 shrink-0">
+                                                <input type="number" min="1" max="3000" step="5" x-model.number="item.berat_g" @input.debounce.250ms="recalculateMenu()" class="w-20 border border-slate-300 rounded-lg px-2 py-1 text-sm text-right bg-white">
+                                                <span class="text-xs text-slate-500">gram</span>
+                                                <button @click="removeMenuItem(idx)" class="text-rose-500 hover:text-rose-700 text-xs font-bold px-2 py-1">✕</button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-5 space-y-5">
+                            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                                <h2 class="font-bold text-slate-900 mb-4">Rincian Zat Gizi Mikro</h2>
+
+                                <template x-if="!calcResult">
+                                    <p class="text-sm text-slate-400 py-8 text-center">Tambahkan minimal 1 bahan makanan untuk melihat rincian gizi dan peringatan klinis.</p>
+                                </template>
+
+                                <template x-if="calcResult">
+                                    <div class="space-y-4">
+                                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                                            <div><span class="text-slate-500 block">Serat</span><strong class="text-slate-800" x-text="`${calcResult.totals.serat_g} g`"></strong></div>
+                                            <div><span class="text-slate-500 block">Kalsium</span><strong class="text-slate-800" x-text="`${calcResult.totals.kalsium_mg} mg`"></strong></div>
+                                            <div><span class="text-slate-500 block">Besi (Fe)</span><strong class="text-slate-800" x-text="`${calcResult.totals.besi_mg} mg`"></strong></div>
+                                            <div><span class="text-slate-500 block">Magnesium</span><strong class="text-slate-800" x-text="`${calcResult.totals.magnesium_mg} mg`"></strong></div>
+                                            <div><span class="text-slate-500 block">Seng (Zn)</span><strong class="text-slate-800" x-text="`${calcResult.totals.seng_mg} mg`"></strong></div>
+                                            <div><span class="text-slate-500 block">Vit C</span><strong class="text-slate-800" x-text="`${calcResult.totals.vit_c_mg} mg`"></strong></div>
+                                            <div><span class="text-slate-500 block">Folat</span><strong class="text-slate-800" x-text="`${calcResult.totals.folat_mcg} mcg`"></strong></div>
+                                            <div><span class="text-slate-500 block">Vit B12</span><strong class="text-slate-800" x-text="`${calcResult.totals.vit_b12_mcg} mcg`"></strong></div>
+                                            <div><span class="text-slate-500 block">Vit A</span><strong class="text-slate-800" x-text="`${calcResult.totals.vit_a_mcg} mcg`"></strong></div>
+                                        </div>
+
+                                        <template x-if="calcResult.warnings && calcResult.warnings.length > 0">
+                                            <div class="space-y-2">
+                                                <div class="text-xs font-bold text-amber-800 uppercase tracking-wide">Peringatan Klinis</div>
+                                                <template x-for="w in calcResult.warnings" :key="w">
+                                                    <div class="text-xs p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900" x-text="w"></div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </section>

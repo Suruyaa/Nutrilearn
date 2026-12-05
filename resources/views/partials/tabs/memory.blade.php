@@ -1,0 +1,48 @@
+                <!-- TAB 6: AUDIT MEMORI -->
+                <section x-show="tab === 'memory'" class="space-y-4" style="display: none;">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="font-bold text-slate-900">Audit Makanan Tersimpan</h2>
+                            <p class="text-xs text-slate-500">Tinjau atau hapus data makanan hasil konfirmasi pengguna.</p>
+                        </div>
+                        <button @click="runLearningNow()" class="px-4 py-2 uym-blue uym-blue-hover text-white rounded-xl text-xs font-semibold transition">Proses Antrean</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                            <h3 class="font-bold text-sm text-slate-800 mb-3">Hidangan Tersimpan</h3>
+                            <template x-if="memoryData.verified_dishes.length === 0">
+                                <p class="text-xs text-slate-400 py-6 text-center">Belum ada hidangan tersimpan.</p>
+                            </template>
+                            <div class="space-y-2">
+                                <template x-for="d in memoryData.verified_dishes" :key="d.id">
+                                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs flex items-start justify-between gap-2">
+                                        <div>
+                                            <div class="font-semibold text-slate-800" x-text="`${d.dish_name} (${d.verified_count}x)`"></div>
+                                            <div class="text-slate-500 mt-0.5" x-text="d.audit_note"></div>
+                                        </div>
+                                        <button @click="deleteMemory(d.id)" class="text-rose-600 hover:text-rose-800 font-semibold shrink-0">Hapus</button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                            <h3 class="font-bold text-sm text-slate-800 mb-3">Antrean Pemrosesan</h3>
+                            <template x-if="memoryData.learning_queue.length === 0">
+                                <p class="text-xs text-slate-400 py-6 text-center">Antrean kosong.</p>
+                            </template>
+                            <div class="space-y-2">
+                                <template x-for="q in memoryData.learning_queue" :key="q.id">
+                                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs">
+                                        <div class="flex justify-between font-semibold text-slate-800">
+                                            <span x-text="q.dish_name"></span>
+                                            <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700" x-text="q.status"></span>
+                                        </div>
+                                        <div class="text-slate-500 mt-1" x-text="q.audit_note || 'Menunggu pemrosesan...'"></div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </section>
