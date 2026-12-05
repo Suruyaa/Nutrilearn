@@ -147,6 +147,10 @@
                         + ', ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
                 },
 
+                selectedAkg() {
+                    return this.akgList.find(a => Number(a.id) === Number(this.selectedAkgId)) || null;
+                },
+
                 async saveAkgAndRecalculate() {
                     if (this.selectedAkgId) {
                         await fetch('/api/profile/akg', {
@@ -154,6 +158,10 @@
                             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
                             body: JSON.stringify({ akg_standard_id: this.selectedAkgId }),
                         });
+                        const prof = this.selectedAkg();
+                        if (prof) {
+                            this.showToast(`Profil AKG: ${prof.kategori} (${prof.kelompok_umur})`);
+                        }
                     }
                     await this.recalculateMenu();
                 },

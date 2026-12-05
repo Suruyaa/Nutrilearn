@@ -1,48 +1,73 @@
                 <!-- TAB 1: MENU COMPOSER -->
                 <section x-show="tab === 'menu'" class="space-y-6 panel-enter">
-                    <!-- 4 LMS-Style Summary Metric Cards -->
+                    <!-- 4 LMS-Style Summary Metric Cards (Live Target & % AKG Progress) -->
                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                        <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-sm flex items-center justify-between gap-2">
-                            <div class="min-w-0">
-                                <div class="text-xs text-slate-500 font-medium">Energi</div>
-                                <div class="text-lg sm:text-xl font-bold text-slate-900 mt-1 truncate" x-text="calcResult ? `${calcResult.totals.energi_kkal}` : '0'"></div>
-                                <div class="text-[11px] text-slate-400 truncate" x-text="calcResult?.akg_evaluation ? `${calcResult.akg_evaluation.percentages.energi_kkal}% AKG` : 'kkal'"></div>
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs text-slate-500 font-medium">Energi</div>
+                                    <div class="text-lg sm:text-xl font-bold text-slate-900 mt-1 truncate tabular-nums" x-text="calcResult ? `${calcResult.totals.energi_kkal}` : '0'"></div>
+                                    <div class="text-[11px] text-slate-500 truncate tabular-nums"
+                                         x-text="selectedAkg() ? `/ ${Math.round(selectedAkg().energi_kkal)} kkal (${calcResult?.akg_evaluation?.percentages?.energi_kkal ?? 0}%)` : 'kkal'"></div>
+                                </div>
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                                </div>
                             </div>
-                            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            </div>
-                        </div>
-
-                        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
-                            <div>
-                                <div class="text-xs text-slate-500 font-medium">Natrium (Na)</div>
-                                <div class="text-xl font-bold text-slate-900 mt-1" x-text="calcResult ? `${calcResult.totals.natrium_mg}` : '0'"></div>
-                                <div class="text-[11px] text-rose-500 font-medium" x-text="calcResult?.akg_evaluation ? `${calcResult.akg_evaluation.percentages.natrium_mg}% AKG` : 'mg'"></div>
-                            </div>
-                            <div class="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                            <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div class="h-full bg-sky-500 rounded-full transition-all duration-300" :style="`width: ${Math.min(100, calcResult?.akg_evaluation?.percentages?.energi_kkal ?? 0)}%`"></div>
                             </div>
                         </div>
 
-                        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
-                            <div>
-                                <div class="text-xs text-slate-500 font-medium">Protein</div>
-                                <div class="text-xl font-bold text-slate-900 mt-1" x-text="calcResult ? `${calcResult.totals.protein_total_g}g` : '0g'"></div>
-                                <div class="text-[11px] text-slate-400" x-text="calcResult ? `L ${calcResult.totals.lemak_g}g • KH ${calcResult.totals.karbohidrat_g}g` : 'Makronutrien'"></div>
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs text-slate-500 font-medium">Natrium (Na)</div>
+                                    <div class="text-lg sm:text-xl font-bold text-slate-900 mt-1 truncate tabular-nums" x-text="calcResult ? `${calcResult.totals.natrium_mg}` : '0'"></div>
+                                    <div class="text-[11px] font-medium truncate tabular-nums"
+                                         :class="(calcResult?.akg_evaluation?.percentages?.natrium_mg ?? 0) >= 80 ? 'text-rose-600' : 'text-slate-500'"
+                                         x-text="selectedAkg() ? `/ ${Math.round(selectedAkg().natrium_mg)} mg (${calcResult?.akg_evaluation?.percentages?.natrium_mg ?? 0}%)` : 'mg'"></div>
+                                </div>
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                </div>
                             </div>
-                            <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div class="h-full bg-rose-500 rounded-full transition-all duration-300" :style="`width: ${Math.min(100, calcResult?.akg_evaluation?.percentages?.natrium_mg ?? 0)}%`"></div>
                             </div>
                         </div>
 
-                        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
-                            <div>
-                                <div class="text-xs text-slate-500 font-medium">Kalium & Na:K</div>
-                                <div class="text-xl font-bold text-slate-900 mt-1" x-text="calcResult ? `${calcResult.totals.kalium_mg}` : '0'"></div>
-                                <div class="text-[11px] text-amber-600 font-medium" x-text="calcResult ? `Rasio Na:K ${calcResult.na_k_ratio ?? '-'}` : 'mg'"></div>
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs text-slate-500 font-medium">Protein</div>
+                                    <div class="text-lg sm:text-xl font-bold text-slate-900 mt-1 truncate tabular-nums" x-text="calcResult ? `${calcResult.totals.protein_total_g}g` : '0g'"></div>
+                                    <div class="text-[11px] text-slate-500 truncate tabular-nums"
+                                         x-text="selectedAkg() ? `/ ${Math.round(selectedAkg().protein_g)} g (${calcResult?.akg_evaluation?.percentages?.protein_total_g ?? 0}%)` : 'Makronutrien'"></div>
+                                </div>
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </div>
                             </div>
-                            <div class="w-10 h-10 rounded-xl bg-amber-400 text-white flex items-center justify-center shrink-0">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+                            <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" :style="`width: ${Math.min(100, calcResult?.akg_evaluation?.percentages?.protein_total_g ?? 0)}%`"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs text-slate-500 font-medium">Kalium &amp; Na:K</div>
+                                    <div class="text-lg sm:text-xl font-bold text-slate-900 mt-1 truncate tabular-nums" x-text="calcResult ? `${calcResult.totals.kalium_mg}` : '0'"></div>
+                                    <div class="text-[11px] text-amber-700 font-medium truncate tabular-nums"
+                                         x-text="calcResult ? `Na:K ${calcResult.na_k_ratio ?? '-'} • ${calcResult?.akg_evaluation?.percentages?.kalium_mg ?? 0}% AKG` : (selectedAkg() ? `/ ${Math.round(selectedAkg().kalium_mg)} mg AKG` : 'mg')"></div>
+                                </div>
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400 text-white flex items-center justify-center shrink-0">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+                                </div>
+                            </div>
+                            <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div class="h-full bg-amber-400 rounded-full transition-all duration-300" :style="`width: ${Math.min(100, calcResult?.akg_evaluation?.percentages?.kalium_mg ?? 0)}%`"></div>
                             </div>
                         </div>
                     </div>
@@ -121,7 +146,12 @@
 
                         <div class="lg:col-span-5 space-y-5">
                             <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
-                                <h2 class="font-bold text-slate-900 mb-4">Rincian Zat Gizi Mikro</h2>
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                    <h2 class="font-bold text-slate-900">Rincian Zat Gizi &amp; Target AKG</h2>
+                                    <template x-if="selectedAkg()">
+                                        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-[#2536B8]" x-text="`${selectedAkg().kategori} • ${selectedAkg().kelompok_umur}`"></span>
+                                    </template>
+                                </div>
 
                                 <template x-if="!calcResult && calculatingMenu">
                                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 animate-pulse">
@@ -135,21 +165,58 @@
                                 </template>
 
                                 <template x-if="!calcResult && !calculatingMenu">
-                                    <p class="text-sm text-slate-400 py-8 text-center">Tambahkan minimal 1 bahan makanan untuk melihat rincian gizi dan peringatan klinis.</p>
+                                    <div class="space-y-3">
+                                        <p class="text-xs text-slate-500">Target harian sesuai profil AKG Permenkes 2019 yang dipilih:</p>
+                                        <template x-if="selectedAkg()">
+                                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 tabular-nums">
+                                                <div><span class="text-slate-500 block">Lemak</span><strong class="text-slate-800" x-text="`${selectedAkg().lemak_total_g} g`"></strong></div>
+                                                <div><span class="text-slate-500 block">Karbohidrat</span><strong class="text-slate-800" x-text="`${selectedAkg().karbohidrat_g} g`"></strong></div>
+                                                <div><span class="text-slate-500 block">Serat</span><strong class="text-slate-800" x-text="`${selectedAkg().serat_g} g`"></strong></div>
+                                                <div><span class="text-slate-500 block">Kalsium</span><strong class="text-slate-800" x-text="`${selectedAkg().kalsium_mg} mg`"></strong></div>
+                                                <div><span class="text-slate-500 block">Besi (Fe)</span><strong class="text-slate-800" x-text="`${selectedAkg().besi_mg} mg`"></strong></div>
+                                                <div><span class="text-slate-500 block">Vit C</span><strong class="text-slate-800" x-text="`${selectedAkg().vit_c_mg} mg`"></strong></div>
+                                            </div>
+                                        </template>
+                                        <p class="text-xs text-slate-400 text-center pt-1">Tambahkan bahan makanan untuk melihat persentase pemenuhan AKG.</p>
+                                    </div>
                                 </template>
 
                                 <template x-if="calcResult">
                                     <div class="space-y-4">
-                                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
-                                            <div><span class="text-slate-500 block">Serat</span><strong class="text-slate-800" x-text="`${calcResult.totals.serat_g} g`"></strong></div>
-                                            <div><span class="text-slate-500 block">Kalsium</span><strong class="text-slate-800" x-text="`${calcResult.totals.kalsium_mg} mg`"></strong></div>
-                                            <div><span class="text-slate-500 block">Besi (Fe)</span><strong class="text-slate-800" x-text="`${calcResult.totals.besi_mg} mg`"></strong></div>
+                                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 tabular-nums">
+                                            <div>
+                                                <span class="text-slate-500 block">Lemak</span>
+                                                <strong class="text-slate-800" x-text="`${calcResult.totals.lemak_g} g`"></strong>
+                                                <span class="block text-[10px] text-slate-500" x-text="calcResult.akg_evaluation?.percentages?.lemak_g != null ? `${calcResult.akg_evaluation.percentages.lemak_g}% AKG` : ''"></span>
+                                            </div>
+                                            <div>
+                                                <span class="text-slate-500 block">Karbohidrat</span>
+                                                <strong class="text-slate-800" x-text="`${calcResult.totals.karbohidrat_g} g`"></strong>
+                                                <span class="block text-[10px] text-slate-500" x-text="calcResult.akg_evaluation?.percentages?.karbohidrat_g != null ? `${calcResult.akg_evaluation.percentages.karbohidrat_g}% AKG` : ''"></span>
+                                            </div>
+                                            <div>
+                                                <span class="text-slate-500 block">Serat</span>
+                                                <strong class="text-slate-800" x-text="`${calcResult.totals.serat_g} g`"></strong>
+                                                <span class="block text-[10px] text-emerald-700 font-medium" x-text="calcResult.akg_evaluation?.percentages?.serat_g != null ? `${calcResult.akg_evaluation.percentages.serat_g}% AKG` : ''"></span>
+                                            </div>
+                                            <div>
+                                                <span class="text-slate-500 block">Kalsium</span>
+                                                <strong class="text-slate-800" x-text="`${calcResult.totals.kalsium_mg} mg`"></strong>
+                                                <span class="block text-[10px] text-slate-500" x-text="calcResult.akg_evaluation?.percentages?.kalsium_mg != null ? `${calcResult.akg_evaluation.percentages.kalsium_mg}% AKG` : ''"></span>
+                                            </div>
+                                            <div>
+                                                <span class="text-slate-500 block">Besi (Fe)</span>
+                                                <strong class="text-slate-800" x-text="`${calcResult.totals.besi_mg} mg`"></strong>
+                                                <span class="block text-[10px] text-slate-500" x-text="calcResult.akg_evaluation?.percentages?.besi_mg != null ? `${calcResult.akg_evaluation.percentages.besi_mg}% AKG` : ''"></span>
+                                            </div>
+                                            <div>
+                                                <span class="text-slate-500 block">Vit C</span>
+                                                <strong class="text-slate-800" x-text="`${calcResult.totals.vit_c_mg} mg`"></strong>
+                                                <span class="block text-[10px] text-slate-500" x-text="calcResult.akg_evaluation?.percentages?.vit_c_mg != null ? `${calcResult.akg_evaluation.percentages.vit_c_mg}% AKG` : ''"></span>
+                                            </div>
                                             <div><span class="text-slate-500 block">Magnesium</span><strong class="text-slate-800" x-text="`${calcResult.totals.magnesium_mg} mg`"></strong></div>
                                             <div><span class="text-slate-500 block">Seng (Zn)</span><strong class="text-slate-800" x-text="`${calcResult.totals.seng_mg} mg`"></strong></div>
-                                            <div><span class="text-slate-500 block">Vit C</span><strong class="text-slate-800" x-text="`${calcResult.totals.vit_c_mg} mg`"></strong></div>
                                             <div><span class="text-slate-500 block">Folat</span><strong class="text-slate-800" x-text="`${calcResult.totals.folat_mcg} mcg`"></strong></div>
-                                            <div><span class="text-slate-500 block">Vit B12</span><strong class="text-slate-800" x-text="`${calcResult.totals.vit_b12_mcg} mcg`"></strong></div>
-                                            <div><span class="text-slate-500 block">Vit A</span><strong class="text-slate-800" x-text="`${calcResult.totals.vit_a_mcg} mcg`"></strong></div>
                                         </div>
 
                                         <template x-if="calcResult.warnings && calcResult.warnings.length > 0">
