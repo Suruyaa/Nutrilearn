@@ -141,4 +141,33 @@ class AuthAndRoleTest extends TestCase
         $this->assertEquals('dosen', $created->role);
         $created->delete();
     }
+
+    public function test_admin_can_delete_other_user_but_not_self(): void
+    {
+        $admin = User::where('email', 'admin@uym.ac.id')->firstOrFail();
+        $mhs = User::where('email', 'mahasiswa@uym.ac.id')->firstOrFail();
+
+        $temp = User::create([
+            'username' => 'hapus.test',
+            'name' => 'Akun Sementara',
+            'email' => 'hapus.test@uym.ac.id',
+            'role' => 'mahasiswa',
+            'prodi' => 'Ilmu Gizi',
+            'auth_provider' => 'google',
+            'password' => 'secret123',
+        ]);
+
+        // Mahasiswa cannot delete users
+        $this->actingAs($mhs)->deleteJson("/api/admin/users/{$temp->id}")->assertStatus(403);
+
+        // Admin cannot delete themselves
+        $this->actingAs($admin)->deleteJson("/api/admin/users/{$admin->id}")->assertStatus(422);
+
+        // Admin can delete other user
+        $this->actingAs($admin)->deleteJson("/api/admin/users/{$temp->id}")
+            ->assertOk()
+            ->assertJson(['deleted' => true]);
+
+        $this->assertDatabaseMissing('users', ['id' => $temp->id]);
+    }
 }

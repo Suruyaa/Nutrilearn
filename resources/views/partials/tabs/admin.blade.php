@@ -40,6 +40,7 @@
                                     <th class="py-2.5 px-3">Nama & Email</th>
                                     <th class="py-2.5 px-3">Scan / Chat Hari Ini</th>
                                     <th class="py-2.5 px-3">Peran</th>
+                                    <th class="py-2.5 px-3 text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100" x-show="loadingAdminUsers" style="display: none;">
@@ -52,6 +53,7 @@
                                         </td>
                                         <td class="py-3 px-3"><div class="h-3 w-24 bg-slate-200 rounded"></div></td>
                                         <td class="py-3 px-3"><div class="h-7 w-24 bg-slate-200 rounded-lg"></div></td>
+                                        <td class="py-3 px-3"><div class="h-7 w-14 bg-slate-200 rounded-lg ml-auto"></div></td>
                                     </tr>
                                 </template>
                             </tbody>
@@ -70,6 +72,17 @@
                                                 <option value="dosen">Dosen</option>
                                                 <option value="admin">Admin</option>
                                             </select>
+                                        </td>
+                                        <td class="py-2.5 px-3 text-right">
+                                            <template x-if="u.id === currentUserId">
+                                                <span class="text-[11px] text-slate-400 font-medium">Akun Anda</span>
+                                            </template>
+                                            <template x-if="u.id !== currentUserId">
+                                                <button type="button" @click="deleteCampusUser(u)"
+                                                        class="px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 btn-press">
+                                                    Hapus
+                                                </button>
+                                            </template>
                                         </td>
                                     </tr>
                                 </template>

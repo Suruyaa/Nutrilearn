@@ -49,6 +49,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/admin/users', [NutrilearnController::class, 'adminUsers']);
             Route::post('/admin/users', [NutrilearnController::class, 'createCampusUser']);
             Route::patch('/admin/users/{id}/role', [NutrilearnController::class, 'updateUserRole']);
+            Route::delete('/admin/users/{id}', [NutrilearnController::class, 'deleteUser']);
         });
     });
 });

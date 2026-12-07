@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\AkgStandard;
 use App\Models\DbmpExchange;
-use App\Models\FoodNutrisurvey;
 use App\Models\FoodTkpi;
 use App\Models\LearningQueue;
 use App\Models\MealLog;
@@ -35,10 +34,9 @@ class NutrilearnController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $limit = min(30, max(5, (int) $request->query('limit', 15)));
-        $includeNs = (bool) $request->query('include_ns', false);
 
         if (mb_strlen($q) < 2) {
-            return response()->json(['tkpi' => [], 'nutrisurvey' => []]);
+            return response()->json(['tkpi' => []]);
         }
 
         $cols = [
@@ -61,16 +59,8 @@ class NutrilearnController extends Controller
             'kalium_mg' => (float) ($f->kalium_mg ?? 0),
         ]);
 
-        $ns = [];
-        if ($includeNs) {
-            $ns = FoodNutrisurvey::where('nama_pangan', 'LIKE', "%{$q}%")
-                ->limit(5)
-                ->get(['kode_ns', 'nama_pangan', 'energi_kkal', 'protein_g', 'lemak_g', 'karbohidrat_g', 'tkpi_match_kode']);
-        }
-
         return response()->json([
             'tkpi' => $tkpi,
-            'nutrisurvey' => $ns,
         ]);
     }
 
@@ -586,6 +576,29 @@ class NutrilearnController extends Controller
 
         $target->update(['role' => $validated['role']]);
         return response()->json(['updated' => true, 'user' => $target->only(['id', 'name', 'role'])]);
+    }
+
+    public function deleteUser(Request $request, int $id): JsonResponse
+    {
+        $target = User::findOrFail($id);
+
+        if ($target->id === $request->user()->id) {
+            return response()->json(['error' => 'Admin tidak dapat menghapus akunnya sendiri.'], 422);
+        }
+
+        if ($target->role === 'admin' && User::where('role', 'admin')->count() <= 1) {
+            return response()->json(['error' => 'Tidak dapat menghapus satu-satunya akun Admin.'], 422);
+        }
+
+        DB::transaction(function () use ($target) {
+            MealLog::where('user_id', $target->id)->delete();
+            DB::table('chat_messages')->where('user_id', $target->id)->delete();
+            DB::table('api_usage_logs')->where('user_id', $target->id)->delete();
+            DB::table('sessions')->where('user_id', $target->id)->delete();
+            $target->delete();
+        });
+
+        return response()->json(['deleted' => true, 'id' => $id]);
     }
 
     private function extractFoodKeywords(string $message): string

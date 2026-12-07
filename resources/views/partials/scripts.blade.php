@@ -64,6 +64,7 @@
                 loadingRecap: false,
                 memoryData: { verified_dishes: [], learning_queue: [] },
                 loadingMemory: false,
+                currentUserId: @json($user->id),
                 adminUsers: [],
                 loadingAdminUsers: false,
                 newUser: { name: '', email: '', role: 'dosen' },
@@ -595,6 +596,21 @@
                     } else {
                         this.showToast('Peran pengguna diperbarui.');
                     }
+                },
+
+                async deleteCampusUser(u) {
+                    if (!confirm(`Hapus akun ${u.name} (${u.email}) beserta seluruh log makannya?`)) return;
+                    const res = await fetch(`/api/admin/users/${u.id}`, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                    });
+                    const data = await res.json();
+                    if (!res.ok || data.error) {
+                        this.showToast(data.error || 'Gagal menghapus akun.', 'error');
+                        return;
+                    }
+                    this.adminUsers = this.adminUsers.filter(item => item.id !== u.id);
+                    this.showToast(`Akun ${u.email} berhasil dihapus.`);
                 },
             };
         }
