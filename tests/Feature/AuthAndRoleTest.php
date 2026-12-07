@@ -170,4 +170,27 @@ class AuthAndRoleTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['id' => $temp->id]);
     }
+
+    public function test_single_device_session_kicks_previous_device(): void
+    {
+        $mhs = User::where('email', 'mahasiswa@uym.ac.id')->firstOrFail();
+
+        // Simulate Device 2 logging in with a different active_session_id
+        $mhs->forceFill(['active_session_id' => 'device-2-active-session-id'])->save();
+
+        // Device 1 (holding a different session id) hits protected page -> immediately logged out & redirected
+        $this->actingAs($mhs)
+            ->get('/menu')
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors('session');
+
+        // Device 1 hits protected API -> 401 session_expired
+        $this->actingAs($mhs)
+            ->getJson('/api/akg')
+            ->assertStatus(401)
+            ->assertJson(['session_expired' => true]);
+
+        // Cleanup
+        $mhs->forceFill(['active_session_id' => null])->save();
+    }
 }

@@ -8,8 +8,10 @@ use App\Services\UymAuthService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
@@ -172,8 +174,7 @@ class AuthController extends Controller
             ]);
         }
 
-        Auth::login($user, true);
-        $request->session()->regenerate();
+        $this->startSingleSession($request, $user);
 
         return redirect()->intended(route('home'));
     }
@@ -199,18 +200,44 @@ class AuthController extends Controller
                 ->onlyInput('identity');
         }
 
-        Auth::login($user, $request->boolean('remember'));
-        $request->session()->regenerate();
+        $this->startSingleSession($request, $user);
 
         return redirect()->intended(route('home'));
     }
 
     public function logout(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        if ($user && $user->active_session_id === $request->session()->getId()) {
+            $user->forceFill(['active_session_id' => null])->save();
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    /**
+     * Enforce single active device per account and 24-hour idle expiry (no permanent remember cookie).
+     */
+    private function startSingleSession(Request $request, User $user): void
+    {
+        Auth::login($user, false);
+        $request->session()->regenerate();
+        $newSessionId = $request->session()->getId();
+
+        if (Schema::hasTable('sessions')) {
+            DB::table('sessions')
+                ->where('user_id', $user->id)
+                ->where('id', '!=', $newSessionId)
+                ->delete();
+        }
+
+        $user->forceFill([
+            'active_session_id' => $newSessionId,
+            'remember_token' => null,
+        ])->save();
     }
 }

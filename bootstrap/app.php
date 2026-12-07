@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureUserRole::class,
+            'single.session' => \App\Http\Middleware\EnsureSingleSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -1,4 +1,21 @@
     <script>
+        // Redirect immediately to /login if session expires (24h idle) or account logs in on another device
+        (function installSessionGuard() {
+            const origFetch = window.fetch.bind(window);
+            let redirecting = false;
+            window.fetch = async (...args) => {
+                const res = await origFetch(...args);
+                if (res.status === 401 && !redirecting) {
+                    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+                    if (url.startsWith('/api/')) {
+                        redirecting = true;
+                        window.location.href = '/login';
+                    }
+                }
+                return res;
+            };
+        })();
+
         function nutrilearnApp() {
             const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
             const initialAkgId = @json($user->akg_standard_id);

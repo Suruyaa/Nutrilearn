@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 class IngestNutritionData extends Command
 {
     protected $signature = 'nutrilearn:ingest {--fresh : Truncate nutrition tables before importing}';
-    protected $description = 'Import TKPI, NutriSurvey (indo.fta), DBMP PERSAGI, and AKG Permenkes 2019 CSVs into MariaDB';
+    protected $description = 'Import TKPI & Panganku, DBMP PERSAGI, and AKG Permenkes 2019 CSVs into MariaDB';
 
     public function handle(): int
     {
@@ -20,13 +20,11 @@ class IngestNutritionData extends Command
 
         if ($this->option('fresh')) {
             DB::table('foods_tkpi')->truncate();
-            DB::table('foods_nutrisurvey')->truncate();
             DB::table('dbmp_exchanges')->truncate();
             DB::table('akg_standards')->truncate();
         }
 
         $this->ingestTkpi("{$dataDir}/pangan_tkpi_master.csv");
-        $this->ingestNutrisurvey("{$dataDir}/foods_nutrisurvey.csv");
         $this->ingestDbmp("{$dataDir}/dbmp_persagi.csv");
         $this->ingestAkg("{$dataDir}/akg_permenkes_2019.csv");
 
@@ -125,42 +123,6 @@ class IngestNutritionData extends Command
             DB::table('foods_tkpi')->upsert($batch, ['kode_pangan']);
         }
         $this->line("  [TKPI] Upserted {$count} records.");
-    }
-
-    private function ingestNutrisurvey(string $path): void
-    {
-        $rows = $this->readCsv($path);
-        if (empty($rows)) {
-            return;
-        }
-
-        $batch = [];
-        $count = 0;
-        foreach ($rows as $r) {
-            $kode = trim($r['kode_ns'] ?? '');
-            if ($kode === '') {
-                continue;
-            }
-            $batch[] = [
-                'kode_ns' => $kode,
-                'nama_pangan' => trim($r['nama_pangan'] ?? ''),
-                'energi_kkal' => $this->toFloat($r['energi_kkal'] ?? null),
-                'air_g' => $this->toFloat($r['air_g'] ?? null),
-                'protein_g' => $this->toFloat($r['protein_g'] ?? null),
-                'lemak_g' => $this->toFloat($r['lemak_g'] ?? null),
-                'karbohidrat_g' => $this->toFloat($r['karbohidrat_g'] ?? null),
-                'tkpi_match_kode' => trim($r['tkpi_match_kode'] ?? '') ?: null,
-            ];
-            $count++;
-            if (count($batch) >= 250) {
-                DB::table('foods_nutrisurvey')->upsert($batch, ['kode_ns']);
-                $batch = [];
-            }
-        }
-        if (!empty($batch)) {
-            DB::table('foods_nutrisurvey')->upsert($batch, ['kode_ns']);
-        }
-        $this->line("  [NutriSurvey indo.fta] Upserted {$count} records.");
     }
 
     private function ingestDbmp(string $path): void

@@ -14,8 +14,8 @@ Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->middlew
 Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->middleware('throttle:20,1')->name('auth.google.callback');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-// Protected Application Routes (Wajib Login untuk Semua Fitur)
-Route::middleware('auth')->group(function () {
+// Protected Application Routes (Wajib Login, 1 Akun = 1 Device Aktif, Idle Max 24 Jam)
+Route::middleware(['auth', 'single.session'])->group(function () {
     Route::get('/menu', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'menu'))->name('home');
     Route::get('/scan', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'scan'));
     Route::get('/chatbot', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'chat'));

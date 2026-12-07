@@ -105,7 +105,7 @@
                 </h1>
 
                 <p class="text-base text-slate-600 leading-relaxed max-w-xl">
-                    Susun menu harian, pindai foto makanan, dan diskusikan kasus gizi dalam satu platform. Seluruh angka nutrisi dihitung langsung dari data resmi TKPI, NutriSurvey Indonesia, DBMP PERSAGI, dan AKG Permenkes 2019.
+                    Susun menu harian, pindai foto makanan, dan diskusikan kasus gizi dalam satu platform. Seluruh angka nutrisi dihitung langsung dari data resmi TKPI &amp; Panganku Kemenkes RI, DBMP PERSAGI, dan AKG Permenkes 2019.
                 </p>
 
                 <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -220,9 +220,9 @@
                     <div class="text-xs text-blue-100 mt-0.5">Kementerian Kesehatan RI</div>
                 </div>
                 <div class="lg:px-8">
-                    <div class="font-display text-3xl sm:text-4xl font-extrabold tabular-nums">1.105</div>
-                    <div class="text-sm font-semibold text-white mt-1.5">Basis NutriSurvey</div>
-                    <div class="text-xs text-blue-100 mt-0.5">Standar pangan Indonesia</div>
+                    <div class="font-display text-3xl sm:text-4xl font-extrabold tabular-nums">28</div>
+                    <div class="text-sm font-semibold text-white mt-1.5">Parameter Zat Gizi</div>
+                    <div class="text-xs text-blue-100 mt-0.5">Makro, mineral, vitamin &amp; BDD%</div>
                 </div>
                 <div class="lg:px-8">
                     <div class="font-display text-3xl sm:text-4xl font-extrabold tabular-nums">164</div>
