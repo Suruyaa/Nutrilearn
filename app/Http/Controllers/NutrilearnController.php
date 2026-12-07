@@ -461,6 +461,19 @@ class NutrilearnController extends Controller
         return response()->json(['deleted' => true]);
     }
 
+    public function deleteQueueItem(int $id): JsonResponse
+    {
+        $item = LearningQueue::findOrFail($id);
+        $item->delete();
+        return response()->json(['deleted' => true]);
+    }
+
+    public function clearLearningQueue(): JsonResponse
+    {
+        $deleted = LearningQueue::query()->delete();
+        return response()->json(['deleted' => true, 'count' => $deleted]);
+    }
+
     public function runLearningNow(): JsonResponse
     {
         Artisan::call('nutrilearn:learn');
@@ -501,6 +514,64 @@ class NutrilearnController extends Controller
             });
 
         return response()->json(['students' => $students]);
+    }
+
+    public function dosenRecapDetail(int $studentId, NutritionCalculatorService $calc): JsonResponse
+    {
+        $student = User::where('role', 'mahasiswa')->findOrFail($studentId);
+        $akg = $student->akg_standard_id
+            ? AkgStandard::find($student->akg_standard_id)
+            : AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
+
+        $logs = MealLog::with('items')
+            ->where('user_id', $student->id)
+            ->orderByDesc('log_date')
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->get();
+
+        $allItems = $logs->flatMap(fn ($log) => $log->items);
+        $overall = $calc->summarizeLoggedItems($allItems, $akg);
+
+        $formattedLogs = $logs->map(function ($log) use ($calc, $akg) {
+            $logSummary = $calc->summarizeLoggedItems($log->items, $akg);
+
+            return [
+                'id' => $log->id,
+                'log_date' => $log->log_date,
+                'meal_type' => $log->meal_type,
+                'dish_name' => $log->dish_name,
+                'source' => $log->source,
+                'created_at' => optional($log->created_at)->format('Y-m-d H:i'),
+                'items' => $log->items->map(fn ($item) => [
+                    'id' => $item->id,
+                    'kode_pangan' => $item->kode_pangan,
+                    'nama_pangan' => $item->nama_pangan,
+                    'berat_g' => (float) $item->berat_g,
+                    'urt_label' => $item->urt_label,
+                    'energi_kkal' => round((float) $item->energi_kkal, 1),
+                    'protein_g' => round((float) $item->protein_g, 1),
+                    'lemak_g' => round((float) $item->lemak_g, 1),
+                    'karbohidrat_g' => round((float) $item->karbohidrat_g, 1),
+                    'serat_g' => round((float) $item->serat_g, 1),
+                    'natrium_mg' => round((float) $item->natrium_mg, 1),
+                    'kalium_mg' => round((float) $item->kalium_mg, 1),
+                ])->values(),
+                'summary' => $logSummary,
+            ];
+        })->values();
+
+        return response()->json([
+            'student' => [
+                'id' => $student->id,
+                'username' => $student->username,
+                'name' => $student->name,
+                'email' => $student->email,
+                'prodi' => $student->prodi,
+            ],
+            'overall' => $overall,
+            'logs' => $formattedLogs,
+        ]);
     }
 
     // === ADMIN ONLY ENDPOINTS ===

@@ -343,6 +343,24 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/dosen/recap/{studentId}:
+    get:
+      tags: [Dosen & Audit]
+      summary: Detail makanan & 28 zat gizi mahasiswa (Dosen & Admin)
+      description: Mengembalikan rincian seluruh bahan makanan yang dikonsumsi mahasiswa beserta agregasi lengkap 28 zat gizi, persentase AKG, rasio Na:K, dan penguraian per log makan.
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Detail lengkap makanan dan 28 zat gizi mahasiswa.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Mahasiswa tidak ditemukan.
+
   /api/memory:
     get:
       tags: [Dosen & Audit]
@@ -350,6 +368,31 @@ paths:
       responses:
         '200':
           description: Daftar hidangan terverifikasi dan antrean pending.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/memory/queue:
+    delete:
+      tags: [Dosen & Audit]
+      summary: Hapus seluruh log antrean pemrosesan (Dosen & Admin)
+      responses:
+        '200':
+          description: Seluruh log antrean berhasil dihapus.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/memory/queue/{id}:
+    delete:
+      tags: [Dosen & Audit]
+      summary: Hapus satu log antrean pemrosesan (Dosen & Admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Log antrean berhasil dihapus.
         '403':
           $ref: '#/components/responses/Forbidden'
 

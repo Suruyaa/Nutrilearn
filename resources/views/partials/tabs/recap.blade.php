@@ -13,6 +13,7 @@
                                     <th class="py-2.5 px-3">Total Protein</th>
                                     <th class="py-2.5 px-3">Total Natrium</th>
                                     <th class="py-2.5 px-3">Log Terakhir</th>
+                                    <th class="py-2.5 px-3 text-right">Detail Gizi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100" x-show="loadingRecap" style="display: none;">
@@ -25,6 +26,7 @@
                                         <td class="py-3 px-3"><div class="h-3 w-12 bg-slate-200 rounded"></div></td>
                                         <td class="py-3 px-3"><div class="h-3 w-14 bg-slate-200 rounded"></div></td>
                                         <td class="py-3 px-3"><div class="h-3 w-20 bg-slate-200 rounded"></div></td>
+                                        <td class="py-3 px-3"><div class="h-6 w-20 bg-slate-200 rounded-lg ml-auto"></div></td>
                                     </tr>
                                 </template>
                             </tbody>
@@ -38,6 +40,17 @@
                                         <td class="py-2.5 px-3" x-text="`${s.total_protein_g} g`"></td>
                                         <td class="py-2.5 px-3 font-medium" :class="Number(s.total_natrium_mg) > 1500 ? 'text-rose-600' : 'text-slate-700'" x-text="`${s.total_natrium_mg} mg`"></td>
                                         <td class="py-2.5 px-3 text-xs text-slate-500" x-text="s.last_log_date || '-'"></td>
+                                        <td class="py-2.5 px-3 text-right">
+                                            <button type="button"
+                                                    @click="openStudentRecapDetail(s)"
+                                                    :disabled="Number(s.total_logs) === 0"
+                                                    :class="Number(s.total_logs) > 0
+                                                        ? 'uym-blue uym-blue-hover text-white shadow-sm'
+                                                        : 'bg-slate-100 text-slate-400 cursor-not-allowed'"
+                                                    class="px-3 py-1.5 rounded-xl text-xs font-semibold transition btn-press whitespace-nowrap">
+                                                <span x-text="Number(s.total_logs) > 0 ? 'Lihat Gizi' : 'Belum Ada Log'"></span>
+                                            </button>
+                                        </td>
                                     </tr>
                                 </template>
                             </tbody>

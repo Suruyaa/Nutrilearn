@@ -79,6 +79,10 @@
 
                 recapStudents: [],
                 loadingRecap: false,
+                showStudentDetailModal: false,
+                loadingStudentDetail: false,
+                studentDetail: null,
+                selectedRecapLogId: 'all',
                 memoryData: { verified_dishes: [], learning_queue: [] },
                 loadingMemory: false,
                 currentUserId: @json($user->id),
@@ -541,6 +545,90 @@
                     }
                 },
 
+                async openStudentRecapDetail(student) {
+                    if (!student || Number(student.total_logs) === 0) return;
+                    this.showStudentDetailModal = true;
+                    this.loadingStudentDetail = true;
+                    this.studentDetail = { student, overall: null, logs: [] };
+                    this.selectedRecapLogId = 'all';
+                    try {
+                        const res = await fetch(`/api/dosen/recap/${student.id}`, {
+                            headers: { 'Accept': 'application/json' },
+                        });
+                        if (!res.ok) {
+                            this.showStudentDetailModal = false;
+                            this.showToast('Gagal memuat detail gizi mahasiswa.', 'error');
+                            return;
+                        }
+                        this.studentDetail = await res.json();
+                    } catch (_) {
+                        this.showStudentDetailModal = false;
+                        this.showToast('Gagal terhubung ke server.', 'error');
+                    } finally {
+                        this.loadingStudentDetail = false;
+                    }
+                },
+
+                activeRecapSummary() {
+                    if (!this.studentDetail) return null;
+                    if (this.selectedRecapLogId === 'all') {
+                        return this.studentDetail.overall || null;
+                    }
+                    const found = (this.studentDetail.logs || []).find(l => l.id === this.selectedRecapLogId);
+                    return found ? found.summary : (this.studentDetail.overall || null);
+                },
+
+                activeRecapItems() {
+                    if (!this.studentDetail || !Array.isArray(this.studentDetail.logs)) return [];
+                    const logs = this.selectedRecapLogId === 'all'
+                        ? this.studentDetail.logs
+                        : this.studentDetail.logs.filter(l => l.id === this.selectedRecapLogId);
+
+                    const rows = [];
+                    for (const log of logs) {
+                        for (const item of (log.items || [])) {
+                            rows.push({
+                                ...item,
+                                uid: `${log.id}-${item.id}`,
+                                log_date: log.log_date,
+                                meal_type: log.meal_type,
+                                dish_name: log.dish_name,
+                            });
+                        }
+                    }
+                    return rows;
+                },
+
+                async copyStudentRecapDetail() {
+                    const summary = this.activeRecapSummary();
+                    if (!this.studentDetail || !summary) return;
+                    const s = this.studentDetail.student;
+                    const t = summary.totals;
+                    const m = summary.macro_energy_percent || {};
+                    const itemsText = this.activeRecapItems()
+                        .map(i => `- ${i.nama_pangan} (${i.berat_g} g, ${i.log_date} ${i.meal_type}): ${i.energi_kkal} kkal, P ${i.protein_g} g, Na ${i.natrium_mg} mg`)
+                        .join('\n');
+
+                    const text = [
+                        `Rekap Gizi Mahasiswa — Nutrilearn UYM`,
+                        `Mahasiswa: ${s.name} (${s.username || s.email})`,
+                        summary.akg_evaluation?.label ? `Profil AKG: ${summary.akg_evaluation.label}` : '',
+                        `Daftar Makanan:\n${itemsText}`,
+                        `Energi: ${t.energi_kkal} kkal | Air: ${t.air_g} g`,
+                        `Protein: ${t.protein_total_g} g (${m.protein_pct ?? 0}%) | Lemak: ${t.lemak_g} g (${m.lemak_pct ?? 0}%) | Karbohidrat: ${t.karbohidrat_g} g (${m.karbohidrat_pct ?? 0}%) | Serat: ${t.serat_g} g`,
+                        `Natrium: ${t.natrium_mg} mg | Kalium: ${t.kalium_mg} mg | Rasio Na:K: ${summary.na_k_ratio ?? '-'}`,
+                        `Kalsium: ${t.kalsium_mg} mg | Fosfor: ${t.fosfor_mg} mg | Magnesium: ${t.magnesium_mg} mg | Besi: ${t.besi_mg} mg | Seng: ${t.seng_mg} mg | Tembaga: ${t.tembaga_mg} mg | Selenium: ${t.selenium_mcg} mcg`,
+                        `Vit A: ${t.vit_a_mcg} mcg | Karoten: ${t.karoten_total_mcg ?? 0} mcg | B1: ${t.thiamin_b1_mg} mg | B2: ${t.riboflavin_b2_mg} mg | B3: ${t.niasin_b3_mg} mg | Folat: ${t.folat_mcg} mcg | B12: ${t.vit_b12_mcg} mcg | Vit C: ${t.vit_c_mg} mg | Vit D: ${t.vit_d_mcg} mcg | Vit E: ${t.vit_e_mg} mg | Vit K: ${t.vit_k_mcg} mcg`,
+                    ].filter(Boolean).join('\n');
+
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        this.showToast('Ringkasan gizi mahasiswa berhasil disalin!');
+                    } catch (_) {
+                        this.showToast('Gagal menyalin ke clipboard.', 'error');
+                    }
+                },
+
                 async loadMemory() {
                     this.loadingMemory = true;
                     try {
@@ -553,11 +641,44 @@
 
                 async deleteMemory(id) {
                     if (!confirm('Hapus hidangan ini dari memori?')) return;
-                    await fetch(`/api/memory/${id}`, {
+                    const res = await fetch(`/api/memory/${id}`, {
                         method: 'DELETE',
                         headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
                     });
+                    if (res.ok) {
+                        this.showToast('Hidangan tersimpan berhasil dihapus.');
+                    }
                     await this.loadMemory();
+                },
+
+                async deleteQueueItem(id) {
+                    if (!confirm('Hapus log antrean pemrosesan ini?')) return;
+                    const res = await fetch(`/api/memory/queue/${id}`, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                    });
+                    if (res.ok) {
+                        this.memoryData.learning_queue = (this.memoryData.learning_queue || []).filter(q => q.id !== id);
+                        this.showToast('Log antrean berhasil dihapus.');
+                    } else {
+                        this.showToast('Gagal menghapus log antrean.', 'error');
+                    }
+                },
+
+                async clearMemoryQueue() {
+                    const total = (this.memoryData.learning_queue || []).length;
+                    if (total === 0) return;
+                    if (!confirm(`Hapus semua (${total}) log pada Antrean Pemrosesan?`)) return;
+                    const res = await fetch('/api/memory/queue', {
+                        method: 'DELETE',
+                        headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                    });
+                    if (res.ok) {
+                        this.memoryData.learning_queue = [];
+                        this.showToast('Semua log antrean berhasil dibersihkan.');
+                    } else {
+                        this.showToast('Gagal membersihkan antrean.', 'error');
+                    }
                 },
 
                 async runLearningNow() {

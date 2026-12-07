@@ -167,6 +167,9 @@
     </div>
 
     @include('partials.modals.full-nutrition')
+    @if($user->canAuditMemory())
+        @include('partials.modals.student-recap-detail')
+    @endif
     @include('partials.scripts')
 </body>
 </html>

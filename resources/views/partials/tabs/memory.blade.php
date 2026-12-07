@@ -38,7 +38,20 @@
                         </div>
 
                         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
-                            <h3 class="font-bold text-sm text-slate-800 mb-3">Antrean Pemrosesan</h3>
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-bold text-sm text-slate-800">Antrean Pemrosesan</h3>
+                                    <span x-show="!loadingMemory && memoryData.learning_queue.length > 0"
+                                          class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold tabular-nums"
+                                          x-text="memoryData.learning_queue.length"></span>
+                                </div>
+                                <button type="button"
+                                        x-show="!loadingMemory && memoryData.learning_queue.length > 0"
+                                        @click="clearMemoryQueue()"
+                                        class="text-xs font-semibold text-rose-600 hover:text-rose-800 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition btn-press">
+                                    Hapus Semua Log
+                                </button>
+                            </div>
                             <template x-if="loadingMemory">
                                 <div class="space-y-2 animate-pulse">
                                     <template x-for="n in 3" :key="n">
@@ -55,9 +68,12 @@
                             <div class="space-y-2" x-show="!loadingMemory">
                                 <template x-for="q in memoryData.learning_queue" :key="q.id">
                                     <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs">
-                                        <div class="flex justify-between font-semibold text-slate-800">
-                                            <span x-text="q.dish_name"></span>
-                                            <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700" x-text="q.status"></span>
+                                        <div class="flex items-center justify-between gap-2 font-semibold text-slate-800">
+                                            <span class="truncate" x-text="q.dish_name"></span>
+                                            <div class="flex items-center gap-2 shrink-0">
+                                                <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700" x-text="q.status"></span>
+                                                <button type="button" @click="deleteQueueItem(q.id)" class="text-rose-600 hover:text-rose-800 font-semibold transition">Hapus</button>
+                                            </div>
                                         </div>
                                         <div class="text-slate-500 mt-1" x-text="q.audit_note || 'Menunggu pemrosesan...'"></div>
                                     </div>

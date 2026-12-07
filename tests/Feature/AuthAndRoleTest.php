@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\LearningQueue;
+use App\Models\MealLog;
 use App\Models\User;
 use App\Services\UymAuthService;
 use Illuminate\Support\Facades\Http;
@@ -192,5 +194,85 @@ class AuthAndRoleTest extends TestCase
 
         // Cleanup
         $mhs->forceFill(['active_session_id' => null])->save();
+    }
+
+    public function test_dosen_can_delete_queue_logs_and_view_student_recap_detail(): void
+    {
+        $mhs = User::where('email', 'mahasiswa@uym.ac.id')->firstOrFail();
+        $dosen = User::where('email', 'dosen@uym.ac.id')->firstOrFail();
+
+        $q1 = LearningQueue::create([
+            'type' => 'gap',
+            'dish_name' => 'Bakso Test Queue 1',
+            'status' => 'pending',
+        ]);
+        $q2 = LearningQueue::create([
+            'type' => 'gap',
+            'dish_name' => 'Bakso Test Queue 2',
+            'status' => 'pending',
+        ]);
+
+        // Mahasiswa blocked
+        $this->actingAs($mhs)->deleteJson("/api/memory/queue/{$q1->id}")->assertStatus(403);
+        $this->actingAs($mhs)->deleteJson('/api/memory/queue')->assertStatus(403);
+        $this->actingAs($mhs)->getJson("/api/dosen/recap/{$mhs->id}")->assertStatus(403);
+
+        // Dosen can delete single queue item
+        $this->actingAs($dosen)->deleteJson("/api/memory/queue/{$q1->id}")
+            ->assertOk()
+            ->assertJson(['deleted' => true]);
+        $this->assertDatabaseMissing('learning_queue', ['id' => $q1->id]);
+
+        // Dosen can clear remaining queue
+        $this->actingAs($dosen)->deleteJson('/api/memory/queue')
+            ->assertOk()
+            ->assertJson(['deleted' => true]);
+        $this->assertDatabaseMissing('learning_queue', ['id' => $q2->id]);
+
+        // Create a temporary meal log for mahasiswa and verify detailed 28-nutrient breakdown
+        $log = MealLog::create([
+            'user_id' => $mhs->id,
+            'session_key' => 'user_' . $mhs->id,
+            'log_date' => now()->toDateString(),
+            'meal_type' => 'siang',
+            'dish_name' => 'Test Menu Detail',
+            'source' => 'manual',
+        ]);
+        $log->items()->create([
+            'kode_pangan' => 'TEST01',
+            'nama_pangan' => 'Nasi Putih Test',
+            'berat_g' => 150,
+            'energi_kkal' => 270,
+            'protein_g' => 4.5,
+            'lemak_g' => 0.4,
+            'karbohidrat_g' => 60,
+            'serat_g' => 0.6,
+            'natrium_mg' => 10,
+            'kalium_mg' => 80,
+            'micronutrients_json' => [
+                'energi_kkal' => 270,
+                'protein_total_g' => 4.5,
+                'lemak_g' => 0.4,
+                'karbohidrat_g' => 60,
+                'serat_g' => 0.6,
+                'kalsium_mg' => 37.5,
+                'besi_mg' => 0.6,
+                'natrium_mg' => 10,
+                'kalium_mg' => 80,
+                'vit_c_mg' => 0,
+            ],
+        ]);
+
+        $res = $this->actingAs($dosen)->getJson("/api/dosen/recap/{$mhs->id}")
+            ->assertOk()
+            ->assertJsonStructure([
+                'student' => ['id', 'name', 'username', 'email'],
+                'overall' => ['totals' => ['energi_kkal', 'kalsium_mg', 'besi_mg', 'vit_c_mg'], 'macro_energy_percent', 'na_k_ratio', 'akg_evaluation'],
+                'logs' => [['id', 'log_date', 'meal_type', 'dish_name', 'items', 'summary']],
+            ]);
+
+        $this->assertGreaterThanOrEqual(37.5, $res->json('overall.totals.kalsium_mg'));
+
+        $log->delete();
     }
 }

@@ -39,9 +39,12 @@ Route::middleware(['auth', 'single.session'])->group(function () {
         // Khusus Dosen / Ahli Gizi & Admin
         Route::middleware('role:admin,dosen')->group(function () {
             Route::get('/memory', [NutrilearnController::class, 'listMemory']);
-            Route::delete('/memory/{id}', [NutrilearnController::class, 'deleteMemory']);
+            Route::delete('/memory/queue', [NutrilearnController::class, 'clearLearningQueue']);
+            Route::delete('/memory/queue/{id}', [NutrilearnController::class, 'deleteQueueItem'])->whereNumber('id');
+            Route::delete('/memory/{id}', [NutrilearnController::class, 'deleteMemory'])->whereNumber('id');
             Route::post('/memory/process-now', [NutrilearnController::class, 'runLearningNow']);
             Route::get('/dosen/recap', [NutrilearnController::class, 'dosenRecap']);
+            Route::get('/dosen/recap/{studentId}', [NutrilearnController::class, 'dosenRecapDetail'])->whereNumber('studentId');
         });
 
         // Khusus Admin

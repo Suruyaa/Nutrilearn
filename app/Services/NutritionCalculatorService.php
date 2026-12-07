@@ -158,6 +158,88 @@ class NutritionCalculatorService
         ];
     }
 
+    /**
+     * Aggregate already-logged MealLogItem rows into the same 28-nutrient + AKG structure
+     * used by Menu Composer (Zero LLM Math).
+     *
+     * @param iterable<int, \App\Models\MealLogItem> $items
+     */
+    public function summarizeLoggedItems(iterable $items, ?AkgStandard $akg = null): array
+    {
+        $totals = array_fill_keys(self::NUTRIENT_FIELDS, 0.0);
+
+        foreach ($items as $item) {
+            $micro = is_array($item->micronutrients_json) ? $item->micronutrients_json : [];
+            $fallbacks = [
+                'energi_kkal' => (float) ($item->energi_kkal ?? 0),
+                'protein_total_g' => (float) ($item->protein_g ?? 0),
+                'lemak_g' => (float) ($item->lemak_g ?? 0),
+                'karbohidrat_g' => (float) ($item->karbohidrat_g ?? 0),
+                'serat_g' => (float) ($item->serat_g ?? 0),
+                'natrium_mg' => (float) ($item->natrium_mg ?? 0),
+                'kalium_mg' => (float) ($item->kalium_mg ?? 0),
+            ];
+
+            foreach (self::NUTRIENT_FIELDS as $field) {
+                $val = array_key_exists($field, $micro) && $micro[$field] !== null
+                    ? (float) $micro[$field]
+                    : ($fallbacks[$field] ?? 0.0);
+                $totals[$field] = round($totals[$field] + $val, 2);
+            }
+        }
+
+        $naKRatio = ($totals['kalium_mg'] > 0)
+            ? round($totals['natrium_mg'] / $totals['kalium_mg'], 2)
+            : null;
+
+        $akg ??= AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
+        $akgEval = null;
+        if ($akg) {
+            $akgMap = [
+                'energi_kkal' => (float) $akg->energi_kkal,
+                'protein_total_g' => (float) $akg->protein_g,
+                'lemak_g' => (float) $akg->lemak_total_g,
+                'karbohidrat_g' => (float) $akg->karbohidrat_g,
+                'serat_g' => (float) $akg->serat_g,
+                'natrium_mg' => (float) $akg->natrium_mg,
+                'kalium_mg' => (float) $akg->kalium_mg,
+                'kalsium_mg' => (float) $akg->kalsium_mg,
+                'besi_mg' => (float) $akg->besi_mg,
+                'vit_c_mg' => (float) $akg->vit_c_mg,
+            ];
+
+            $percentages = [];
+            foreach ($akgMap as $key => $target) {
+                $percentages[$key] = $target > 0 ? round(($totals[$key] / $target) * 100, 1) : null;
+            }
+
+            $akgEval = [
+                'id' => $akg->id,
+                'label' => "{$akg->kategori} ({$akg->kelompok_umur})",
+                'targets' => $akgMap,
+                'percentages' => $percentages,
+            ];
+        }
+
+        $macroKcal = ($totals['protein_total_g'] * 4.0) + ($totals['lemak_g'] * 9.0) + ($totals['karbohidrat_g'] * 4.0);
+        $macroEnergyPercent = $macroKcal > 0 ? [
+            'protein_pct' => round((($totals['protein_total_g'] * 4.0) / $macroKcal) * 100, 1),
+            'lemak_pct' => round((($totals['lemak_g'] * 9.0) / $macroKcal) * 100, 1),
+            'karbohidrat_pct' => round((($totals['karbohidrat_g'] * 4.0) / $macroKcal) * 100, 1),
+        ] : [
+            'protein_pct' => 0.0,
+            'lemak_pct' => 0.0,
+            'karbohidrat_pct' => 0.0,
+        ];
+
+        return [
+            'totals' => $totals,
+            'macro_energy_percent' => $macroEnergyPercent,
+            'na_k_ratio' => $naKRatio,
+            'akg_evaluation' => $akgEval,
+        ];
+    }
+
     private function findDbmpMatch(string $foodName): ?DbmpExchange
     {
         $firstWord = explode(',', trim($foodName))[0];
