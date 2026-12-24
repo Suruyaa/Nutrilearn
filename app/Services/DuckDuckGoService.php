@@ -6,10 +6,7 @@ use Illuminate\Support\Facades\Http;
 
 class DuckDuckGoService
 {
-    /**
-     * Tier-2 fallback search via DuckDuckGo Instant Answer / HTML lite (strict 5s timeout).
-     * Never overrides TKPI/AKG numbers — only for discovering unknown dish ingredients or general nutrition context.
-     */
+    // Fallback context lookup only; never overrides TKPI or AKG numbers.
     public function search(string $query, int $maxResults = 3): array
     {
         try {

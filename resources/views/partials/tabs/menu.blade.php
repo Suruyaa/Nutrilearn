@@ -1,6 +1,7 @@
-                <!-- TAB 1: MENU COMPOSER -->
                 <section x-show="tab === 'menu'" class="space-y-6 panel-enter">
-                    <!-- 4 LMS-Style Summary Metric Cards (Synchronized Animated Numbers & Bars) -->
+                    @include('partials.tabs.menu-imt-step')
+
+                    <div x-show="menuStep === 'compose'" class="space-y-6" style="display: none;">
                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                         <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
                             <div class="flex items-start justify-between gap-2">
@@ -77,9 +78,9 @@
                             <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
                                 <h2 class="font-bold text-slate-900 mb-3">Cari Bahan Makanan</h2>
                                 <div class="relative">
-                                    <input type="text" x-model="searchQuery" @input.debounce.180ms="searchFoods()" placeholder="Ketik min. 2 huruf, mis. nasi, sate sapi, tempe..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 pr-10 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+                                    <input type="text" x-model="searchQuery" @input.debounce.180ms="searchFoods()" placeholder="Ketik min. 2 huruf, mis. nasi, sate sapi, tempe..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 pr-10 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-violet-600 focus:outline-none">
                                     <div x-show="searchingFoods" class="absolute right-3 top-1/2 -translate-y-1/2" style="display: none;">
-                                        <svg class="animate-spin h-4 w-4 text-emerald-600" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+                                        <svg class="animate-spin h-4 w-4 text-violet-600" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
                                     </div>
                                 </div>
 
@@ -145,12 +146,64 @@
                         </div>
 
                         <div class="lg:col-span-5 space-y-5">
+                            <template x-if="calcResult">
+                                <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+                                    <div>
+                                        <h2 class="font-bold text-slate-900">Proporsi Energi Makronutrien</h2>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">Persentase asupan terhadap Pedoman Gizi Seimbang</p>
+                                    </div>
+
+                                    <div>
+                                        <div class="flex h-3 w-full rounded-full overflow-hidden gap-0.5 bg-slate-100">
+                                            <div class="bg-amber-500 transition-all duration-300" :style="`width: ${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></div>
+                                            <div class="bg-[#059669] transition-all duration-300" :style="`width: ${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></div>
+                                            <div class="bg-[#6D28D9] transition-all duration-300" :style="`width: ${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></div>
+                                        </div>
+                                        <div class="flex flex-wrap gap-3 text-[11px] text-slate-600 mt-2 font-medium tabular-nums">
+                                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span><span x-text="`Karbo ${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></span></span>
+                                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#059669]"></span><span x-text="`Protein ${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></span></span>
+                                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#6D28D9]"></span><span x-text="`Lemak ${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></span></span>
+                                        </div>
+                                    </div>
+
+                                    <div class="divide-y divide-slate-100 border border-slate-200/80 rounded-xl px-3.5 text-xs tabular-nums bg-slate-50/50">
+                                        <div class="py-2.5 flex items-center justify-between gap-2">
+                                            <div>
+                                                <div class="font-bold text-slate-800">Karbohidrat <span class="text-amber-600" x-text="`${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></span></div>
+                                                <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.karbohidrat_g} g (${calcResult.akg_evaluation?.percentages?.karbohidrat_g ?? 0}% AKG) • Anjuran 55-65%`"></div>
+                                            </div>
+                                            <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0"
+                                                  :class="macroBadgeClass(calcResult.macro_balance?.karbohidrat?.tone)"
+                                                  x-text="calcResult.macro_balance?.karbohidrat?.status || '-'"></span>
+                                        </div>
+                                        <div class="py-2.5 flex items-center justify-between gap-2">
+                                            <div>
+                                                <div class="font-bold text-slate-800">Protein <span class="text-[#059669]" x-text="`${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></span></div>
+                                                <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.protein_total_g} g (${calcResult.akg_evaluation?.percentages?.protein_total_g ?? 0}% AKG) • Anjuran 10-15%`"></div>
+                                            </div>
+                                            <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0"
+                                                  :class="macroBadgeClass(calcResult.macro_balance?.protein?.tone)"
+                                                  x-text="calcResult.macro_balance?.protein?.status || '-'"></span>
+                                        </div>
+                                        <div class="py-2.5 flex items-center justify-between gap-2">
+                                            <div>
+                                                <div class="font-bold text-slate-800">Lemak <span class="text-[#6D28D9]" x-text="`${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></span></div>
+                                                <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.lemak_g} g (${calcResult.akg_evaluation?.percentages?.lemak_g ?? 0}% AKG) • Anjuran 20-30%`"></div>
+                                            </div>
+                                            <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0"
+                                                  :class="macroBadgeClass(calcResult.macro_balance?.lemak?.tone)"
+                                                  x-text="calcResult.macro_balance?.lemak?.status || '-'"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
                             <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                                     <h2 class="font-bold text-slate-900">Rincian Zat Gizi Mikro</h2>
                                     <div class="flex items-center gap-2">
                                         <template x-if="selectedAkg()">
-                                            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-[#2536B8]" x-text="`${selectedAkg().kategori} • ${selectedAkg().kelompok_umur}`"></span>
+                                            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-violet-50 text-[#4C0B8C]" x-text="`${selectedAkg().kategori} • ${selectedAkg().kelompok_umur}`"></span>
                                         </template>
                                         <button type="button" x-show="calcResult" @click="showFullNutritionModal = true"
                                                 class="text-[11px] font-semibold px-2.5 py-1 rounded-lg nutri-solid-blue hover:opacity-90 text-white btn-press"
@@ -248,5 +301,6 @@
                                 </template>
                             </div>
                         </div>
+                    </div>
                     </div>
                 </section>

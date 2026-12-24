@@ -1,5 +1,5 @@
     <script>
-        // Redirect immediately to /login if session expires (24h idle) or account logs in on another device
+        // Redirect to /login on 401 (24h idle expiry or login from another device).
         (function installSessionGuard() {
             const origFetch = window.fetch.bind(window);
             let redirecting = false;
@@ -20,6 +20,7 @@
             const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
             const initialAkgId = @json($user->akg_standard_id);
             const initialTab = @json($initialTab ?? 'menu');
+            const initialAnthropometry = @json($initialAnthropometry ?? null);
             const draftKey = 'nutrilearn_menu_draft_u{{ $user->id }}';
             const tabRoutes = {
                 menu: '/menu',
@@ -39,6 +40,18 @@
                 toast: { visible: false, message: '', type: 'success', timer: null },
                 akgList: [],
                 selectedAkgId: initialAkgId,
+                menuStep: 'imt',
+                imtConfirmedThisSession: false,
+                anthropometry: initialAnthropometry || { has_profile: false, correction_factor: 1.0 },
+                antroForm: {
+                    jenis_kelamin: initialAnthropometry?.jenis_kelamin || 'L',
+                    umur_tahun: initialAnthropometry?.umur_tahun ?? '',
+                    berat_badan_kg: initialAnthropometry?.berat_badan_kg ?? '',
+                    tinggi_badan_cm: initialAnthropometry?.tinggi_badan_cm ?? '',
+                    lingkar_pinggang_cm: initialAnthropometry?.lingkar_pinggang_cm ?? '',
+                },
+                savingAnthropometry: false,
+                antroError: '',
                 searchQuery: '',
                 searchResults: [],
                 searchingFoods: false,
@@ -114,6 +127,9 @@
 
                 syncAnimatedMetrics(instant = false) {
                     const akg = this.selectedAkg();
+                    const evalTargets = this.calcResult?.akg_evaluation?.targets || null;
+                    const factor = Number(this.anthropometry?.correction_factor || 1.0);
+                    const baseNa = akg ? Number(akg.natrium_mg || 0) : 0;
                     const t = this.calcResult?.totals || null;
                     const p = this.calcResult?.akg_evaluation?.percentages || null;
 
@@ -122,10 +138,10 @@
                         natrium: t ? Number(t.natrium_mg || 0) : 0,
                         protein: t ? Number(t.protein_total_g || 0) : 0,
                         kalium: t ? Number(t.kalium_mg || 0) : 0,
-                        tEnergi: akg ? Number(akg.energi_kkal || 0) : 0,
-                        tNatrium: akg ? Number(akg.natrium_mg || 0) : 0,
-                        tProtein: akg ? Number(akg.protein_g || 0) : 0,
-                        tKalium: akg ? Number(akg.kalium_mg || 0) : 0,
+                        tEnergi: evalTargets ? Number(evalTargets.energi_kkal || 0) : (akg ? Number(akg.energi_kkal || 0) * factor : 0),
+                        tNatrium: evalTargets ? Number(evalTargets.natrium_mg || 0) : Math.min(baseNa, baseNa * factor),
+                        tProtein: evalTargets ? Number(evalTargets.protein_total_g || 0) : (akg ? Number(akg.protein_g || 0) * factor : 0),
+                        tKalium: evalTargets ? Number(evalTargets.kalium_mg || 0) : (akg ? Number(akg.kalium_mg || 0) * factor : 0),
                         pEnergi: p ? Number(p.energi_kkal || 0) : 0,
                         pNatrium: p ? Number(p.natrium_mg || 0) : 0,
                         pProtein: p ? Number(p.protein_total_g || 0) : 0,
@@ -241,20 +257,241 @@
                     return this.akgList.find(a => Number(a.id) === Number(this.selectedAkgId)) || null;
                 },
 
+                imtBadgeClass(tone) {
+                    const map = {
+                        sky: 'bg-sky-100 text-sky-800',
+                        emerald: 'bg-emerald-100 text-emerald-800',
+                        amber: 'bg-amber-100 text-amber-800',
+                        orange: 'bg-orange-100 text-orange-800',
+                        rose: 'bg-rose-100 text-rose-800',
+                    };
+                    return map[tone] || 'bg-slate-100 text-slate-700';
+                },
+
+                imtDotClass(tone) {
+                    const map = {
+                        sky: 'bg-sky-500',
+                        emerald: 'bg-[#059669]',
+                        amber: 'bg-amber-500',
+                        orange: 'bg-orange-500',
+                        rose: 'bg-rose-600',
+                    };
+                    return map[tone] || 'bg-slate-400';
+                },
+
+                macroBadgeClass(tone) {
+                    const map = {
+                        sky: 'bg-sky-100 text-sky-800',
+                        emerald: 'bg-emerald-100 text-emerald-800',
+                        amber: 'bg-amber-100 text-amber-800',
+                        rose: 'bg-rose-100 text-rose-800',
+                    };
+                    return map[tone] || 'bg-slate-100 text-slate-600';
+                },
+
+                openImtStep() {
+                    this.menuStep = 'imt';
+                    this.antroError = '';
+                    if (this.tab !== 'menu') {
+                        this.switchTab('menu');
+                    }
+                },
+
+                syncAkgFromDemographics() {
+                    const umur = Number(this.antroForm.umur_tahun);
+                    if (!umur || umur < 1 || this.akgList.length === 0) return;
+
+                    let kategori = this.antroForm.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki';
+                    let group = '19 - 29 tahun';
+                    if (umur <= 9) {
+                        kategori = 'Bayi / Anak';
+                        group = umur <= 3 ? '1 - 3 tahun' : (umur <= 6 ? '4 - 6 tahun' : '7 - 9 tahun');
+                    } else if (umur <= 12) {
+                        group = '10 - 12 tahun';
+                    } else if (umur <= 15) {
+                        group = '13 - 15 tahun';
+                    } else if (umur <= 18) {
+                        group = '16 - 18 tahun';
+                    } else if (umur <= 29) {
+                        group = '19 - 29 tahun';
+                    } else if (umur <= 49) {
+                        group = '30 - 49 tahun';
+                    } else if (umur <= 64) {
+                        group = '50 - 64 tahun';
+                    } else if (umur <= 80) {
+                        group = '65 - 80 tahun';
+                    } else {
+                        group = '80+ tahun';
+                    }
+
+                    const match = this.akgList.find(a => a.kategori === kategori && a.kelompok_umur === group);
+                    if (match) {
+                        this.selectedAkgId = match.id;
+                    }
+                },
+
+                liveImtPreview() {
+                    const umur = Number(this.antroForm.umur_tahun);
+                    const bb = Number(this.antroForm.berat_badan_kg);
+                    const tb = Number(this.antroForm.tinggi_badan_cm);
+                    if (!umur || umur < 1 || !bb || bb < 5 || !tb || tb < 50) {
+                        return { valid: false };
+                    }
+
+                    const gender = this.antroForm.jenis_kelamin === 'P' ? 'P' : 'L';
+                    const akg = this.selectedAkg();
+                    const imt = bb / Math.pow(tb / 100, 2);
+
+                    let kategori = 'Normal';
+                    let risiko = 'Rata-rata';
+                    let tone = 'emerald';
+                    if (imt < 18.5) {
+                        kategori = 'BB Kurang';
+                        risiko = 'Rendah (risiko sakit lain meningkat)';
+                        tone = 'sky';
+                    } else if (imt < 23.0) {
+                        kategori = 'Normal';
+                        risiko = 'Rata-rata';
+                        tone = 'emerald';
+                    } else if (imt < 25.0) {
+                        kategori = 'BB Lebih';
+                        risiko = 'Meningkat';
+                        tone = 'amber';
+                    } else if (imt < 30.0) {
+                        kategori = 'Obesitas I';
+                        risiko = 'Sedang';
+                        tone = 'orange';
+                    } else {
+                        kategori = 'Obesitas II';
+                        risiko = 'Berat';
+                        tone = 'rose';
+                    }
+
+                    const refBb = akg && Number(akg.berat_badan_kg) > 0 ? Number(akg.berat_badan_kg) : (gender === 'P' ? 55 : 60);
+                    const useBroca = (gender === 'L' && tb >= 160) || (gender === 'P' && tb >= 150);
+                    const bbi = tb > 100 ? Math.max(10, useBroca ? (tb - 100) * 0.9 : (tb - 100)) : refBb;
+                    const bbAdjusted = bbi + 0.25 * (bb - bbi);
+
+                    let bbDasar = bb;
+                    let refLabel = 'Berat Badan Ideal';
+                    let refWeight = bbi;
+                    if (imt >= 30.0) {
+                        bbDasar = bbAdjusted;
+                        refLabel = 'Berat Badan Penyesuaian';
+                        refWeight = bbAdjusted;
+                    } else if (imt < 18.5 || imt >= 23.0) {
+                        bbDasar = bbi;
+                        refLabel = 'Berat Badan Ideal';
+                        refWeight = bbi;
+                    }
+
+                    const factor = refBb > 0 ? (bbDasar / refBb) : 1.0;
+                    const baseE = akg ? Number(akg.energi_kkal || 0) : 2650;
+                    const baseP = akg ? Number(akg.protein_g || 0) : 65;
+                    const baseL = akg ? Number(akg.lemak_total_g || 0) : 75;
+                    const baseK = akg ? Number(akg.karbohidrat_g || 0) : 430;
+                    const baseNa = akg ? Number(akg.natrium_mg || 0) : 1500;
+
+                    const lpRaw = String(this.antroForm.lingkar_pinggang_cm ?? '').trim();
+                    const lpVal = lpRaw !== '' && Number(lpRaw) > 0 ? Number(lpRaw) : null;
+                    const lpLimit = gender === 'P' ? 80 : 90;
+
+                    return {
+                        valid: true,
+                        imt,
+                        kategori,
+                        risiko,
+                        tone,
+                        refLabel,
+                        refWeight,
+                        factor,
+                        lp: lpVal,
+                        obesitasSentral: lpVal !== null ? lpVal > lpLimit : false,
+                        akgLabel: akg ? `${akg.kategori} (${akg.kelompok_umur})` : '-',
+                        base: {
+                            energi: baseE,
+                            protein: Math.round(baseP * 10) / 10,
+                            lemak: Math.round(baseL * 10) / 10,
+                            karbo: Math.round(baseK * 10) / 10,
+                            natrium: baseNa,
+                        },
+                        targets: {
+                            energi: Math.round(baseE * factor),
+                            protein: (baseP * factor).toFixed(1),
+                            lemak: (baseL * factor).toFixed(1),
+                            karbo: (baseK * factor).toFixed(1),
+                            natrium: Math.min(baseNa, baseNa * factor),
+                        },
+                    };
+                },
+
+                async saveAnthropometryAndContinue() {
+                    this.antroError = '';
+                    if (!this.liveImtPreview().valid) {
+                        this.antroError = 'Lengkapi umur, berat badan, dan tinggi badan yang valid.';
+                        return;
+                    }
+
+                    this.savingAnthropometry = true;
+                    try {
+                        const lpRaw = String(this.antroForm.lingkar_pinggang_cm ?? '').trim();
+                        const res = await fetch('/api/profile/anthropometry', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                            body: JSON.stringify({
+                                jenis_kelamin: this.antroForm.jenis_kelamin,
+                                umur_tahun: Number(this.antroForm.umur_tahun),
+                                berat_badan_kg: Number(this.antroForm.berat_badan_kg),
+                                tinggi_badan_cm: Number(this.antroForm.tinggi_badan_cm),
+                                lingkar_pinggang_cm: lpRaw !== '' ? Number(lpRaw) : null,
+                                akg_standard_id: this.selectedAkgId || null,
+                            }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                            this.antroError = data.message || 'Gagal menyimpan data IMT.';
+                            return;
+                        }
+                        this.anthropometry = data.anthropometry;
+                        if (data.akg_standard_id) {
+                            this.selectedAkgId = data.akg_standard_id;
+                        }
+                        this.imtConfirmedThisSession = true;
+                        this.menuStep = 'compose';
+                        if (this.menuItems.length > 0) {
+                            await this.recalculateMenu();
+                        } else {
+                            this.syncAnimatedMetrics();
+                        }
+                        this.showToast(`IMT ${Number(this.anthropometry.imt).toFixed(2)} (${this.anthropometry.imt_kategori}) tersimpan.`);
+                    } catch (_) {
+                        this.antroError = 'Gagal terhubung ke server. Silakan coba lagi.';
+                    } finally {
+                        this.savingAnthropometry = false;
+                    }
+                },
+
                 async saveAkgAndRecalculate() {
                     this.syncAnimatedMetrics();
                     if (this.selectedAkgId) {
-                        await fetch('/api/profile/akg', {
+                        const res = await fetch('/api/profile/akg', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
                             body: JSON.stringify({ akg_standard_id: this.selectedAkgId }),
                         });
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data.anthropometry) {
+                                this.anthropometry = data.anthropometry;
+                            }
+                        }
                         const prof = this.selectedAkg();
                         if (prof) {
                             this.showToast(`Profil AKG: ${prof.kategori} (${prof.kelompok_umur})`);
                         }
                     }
                     await this.recalculateMenu();
+                    this.syncAnimatedMetrics();
                 },
 
                 async searchFoods() {
@@ -462,6 +699,7 @@
                     this.persistMenuDraft();
                     this.syncAnimatedMetrics();
                     this.clearScan();
+                    this.menuStep = this.imtConfirmedThisSession ? 'compose' : 'imt';
                     this.switchTab('menu');
                 },
 

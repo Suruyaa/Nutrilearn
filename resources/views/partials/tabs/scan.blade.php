@@ -1,16 +1,15 @@
-                <!-- TAB 2: SCAN MAKANAN -->
                 <section x-show="tab === 'scan'" class="grid grid-cols-1 lg:grid-cols-12 gap-6 panel-enter" style="display: none;">
                     <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
                         <h2 class="font-bold text-slate-900">Scan Foto Makanan</h2>
                         <p class="text-xs text-slate-500">Unggah atau ambil foto makanan untuk mendeteksi bahan penyusun dan menghitung kandungan gizinya.</p>
 
-                        <!-- Separate Gallery & Camera Inputs (prevents mobile from forcing camera) -->
+                        <!-- Separate inputs prevent mobile browsers from forcing the camera picker. -->
                         <input x-ref="galleryInput" type="file" accept="image/*" @change="handleImageSelect($event)" class="hidden">
                         <input x-ref="cameraInput" type="file" accept="image/*" capture="environment" @change="handleImageSelect($event)" class="hidden">
 
                         <div class="grid grid-cols-2 gap-2.5">
                             <button type="button" @click="$refs.galleryInput.click()"
-                                    class="py-2.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center justify-center gap-2 btn-press">
+                                    class="py-2.5 px-3 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[#4C0B8C] text-xs font-semibold flex items-center justify-center gap-2 btn-press">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                                 <span>Pilih Galeri</span>
                             </button>
@@ -46,9 +45,9 @@
 
                         <template x-if="scanning">
                             <div class="space-y-4 animate-pulse">
-                                <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-2">
-                                    <div class="h-4 w-1/2 bg-emerald-200/80 rounded-md"></div>
-                                    <div class="h-3 w-4/5 bg-emerald-200/50 rounded-md"></div>
+                                <div class="p-4 rounded-xl bg-violet-50/70 border border-violet-100 space-y-2">
+                                    <div class="h-4 w-1/2 bg-violet-200/80 rounded-md"></div>
+                                    <div class="h-3 w-4/5 bg-violet-200/50 rounded-md"></div>
                                 </div>
                                 <div class="space-y-2.5">
                                     <template x-for="n in 4" :key="n">
@@ -70,8 +69,8 @@
 
                         <template x-if="!scanning && scanResult">
                             <div class="space-y-4">
-                                <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-100">
-                                    <div class="font-bold uym-text-blue" x-text="scanResult.dish_name"></div>
+                                <div class="p-3.5 rounded-xl bg-violet-50 border border-violet-100">
+                                    <div class="font-bold text-[#4C0B8C]" x-text="scanResult.dish_name"></div>
                                     <div class="text-xs text-slate-600 mt-0.5" x-text="scanResult.visual_description"></div>
                                     <div class="text-xs text-amber-800 mt-1" x-show="scanResult.hidden_seasoning_notes" x-text="'Catatan bumbu: ' + scanResult.hidden_seasoning_notes"></div>
                                 </div>

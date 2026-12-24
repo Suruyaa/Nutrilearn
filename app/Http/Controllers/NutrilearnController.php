@@ -9,10 +9,12 @@ use App\Models\LearningQueue;
 use App\Models\MealLog;
 use App\Models\User;
 use App\Models\VerifiedDishMemory;
+use App\Services\AnthropometryService;
 use App\Services\DuckDuckGoService;
 use App\Services\GeminiApiService;
 use App\Services\NutritionCalculatorService;
 use App\Services\RateLimitService;
+use App\Services\SpssExcelExportService;
 use App\Services\UymAuthService;
 use App\Services\VisualRagService;
 use Illuminate\Http\JsonResponse;
@@ -21,13 +23,19 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class NutrilearnController extends Controller
 {
     public function index(Request $request, string $initialTab = 'menu')
     {
         $user = $request->user();
-        return view('nutrilearn', compact('user', 'initialTab'));
+        $akg = $user->akg_standard_id
+            ? AkgStandard::find($user->akg_standard_id)
+            : AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
+        $initialAnthropometry = app(AnthropometryService::class)->evaluate($user, $akg);
+
+        return view('nutrilearn', compact('user', 'initialTab', 'initialAnthropometry'));
     }
 
     public function searchFoods(Request $request): JsonResponse
@@ -67,24 +75,78 @@ class NutrilearnController extends Controller
     public function listAkg(): JsonResponse
     {
         $akg = AkgStandard::all([
-            'id', 'kategori', 'kelompok_umur', 'energi_kkal', 'protein_g',
-            'lemak_total_g', 'karbohidrat_g', 'serat_g', 'natrium_mg', 'kalium_mg',
-            'kalsium_mg', 'besi_mg', 'vit_c_mg',
+            'id', 'kategori', 'kelompok_umur', 'berat_badan_kg', 'tinggi_badan_cm',
+            'energi_kkal', 'protein_g', 'lemak_total_g', 'karbohidrat_g', 'serat_g',
+            'natrium_mg', 'kalium_mg', 'kalsium_mg', 'besi_mg', 'vit_c_mg',
         ]);
         return response()->json($akg);
     }
 
-    public function updateAkgProfile(Request $request): JsonResponse
+    public function updateAkgProfile(Request $request, AnthropometryService $antro): JsonResponse
     {
         $validated = $request->validate([
             'akg_standard_id' => 'required|integer|exists:akg_standards,id',
         ]);
 
-        $request->user()->update([
+        $user = $request->user();
+        $user->update([
             'akg_standard_id' => $validated['akg_standard_id'],
         ]);
 
-        return response()->json(['saved' => true, 'akg_standard_id' => $validated['akg_standard_id']]);
+        $akg = AkgStandard::find($validated['akg_standard_id']);
+
+        return response()->json([
+            'saved' => true,
+            'akg_standard_id' => $validated['akg_standard_id'],
+            'anthropometry' => $antro->evaluate($user->fresh(), $akg),
+        ]);
+    }
+
+    public function getAnthropometryProfile(Request $request, AnthropometryService $antro): JsonResponse
+    {
+        $user = $request->user();
+        $akg = $user->akg_standard_id
+            ? AkgStandard::find($user->akg_standard_id)
+            : AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
+
+        return response()->json([
+            'akg_standard_id' => $akg?->id,
+            'anthropometry' => $antro->evaluate($user, $akg),
+        ]);
+    }
+
+    public function updateAnthropometryProfile(Request $request, AnthropometryService $antro): JsonResponse
+    {
+        $validated = $request->validate([
+            'jenis_kelamin' => 'required|in:L,P',
+            'umur_tahun' => 'required|integer|min:1|max:120',
+            'berat_badan_kg' => 'required|numeric|min:5|max:250',
+            'tinggi_badan_cm' => 'required|numeric|min:50|max:230',
+            'lingkar_pinggang_cm' => 'nullable|numeric|min:30|max:220',
+            'akg_standard_id' => 'nullable|integer|exists:akg_standards,id',
+        ]);
+
+        $akg = !empty($validated['akg_standard_id'])
+            ? AkgStandard::find((int) $validated['akg_standard_id'])
+            : $antro->resolveAkgForDemographics($validated['jenis_kelamin'], (int) $validated['umur_tahun']);
+
+        $user = $request->user();
+        $user->update([
+            'jenis_kelamin' => $validated['jenis_kelamin'],
+            'umur_tahun' => (int) $validated['umur_tahun'],
+            'berat_badan_kg' => round((float) $validated['berat_badan_kg'], 2),
+            'tinggi_badan_cm' => round((float) $validated['tinggi_badan_cm'], 2),
+            'lingkar_pinggang_cm' => isset($validated['lingkar_pinggang_cm']) && $validated['lingkar_pinggang_cm'] !== null
+                ? round((float) $validated['lingkar_pinggang_cm'], 2)
+                : null,
+            'akg_standard_id' => $akg?->id ?? $user->akg_standard_id,
+        ]);
+
+        return response()->json([
+            'saved' => true,
+            'akg_standard_id' => $user->akg_standard_id,
+            'anthropometry' => $antro->evaluate($user->fresh(), $akg),
+        ]);
     }
 
     public function calculateMenu(Request $request, NutritionCalculatorService $calc): JsonResponse
@@ -99,7 +161,7 @@ class NutrilearnController extends Controller
         ]);
 
         $akgId = $validated['akg_standard_id'] ?? $request->user()->akg_standard_id;
-        $result = $calc->calculateMenu($validated['items'], $akgId);
+        $result = $calc->calculateMenu($validated['items'], $akgId, $request->user());
         return response()->json($result);
     }
 
@@ -118,7 +180,7 @@ class NutrilearnController extends Controller
 
         $user = $request->user();
         $akgId = $validated['akg_standard_id'] ?? $user->akg_standard_id;
-        $result = $calc->calculateMenu($validated['items'], $akgId);
+        $result = $calc->calculateMenu($validated['items'], $akgId, $user);
 
         $log = MealLog::create([
             'user_id' => $user->id,
@@ -160,6 +222,18 @@ class NutrilearnController extends Controller
             ->get();
 
         return response()->json($logs);
+    }
+
+    public function exportMyLogsExcel(Request $request, SpssExcelExportService $exporter): BinaryFileResponse
+    {
+        $user = $request->user();
+        $path = $exporter->exportSingleStudent($user);
+        $slug = Str::slug($user->username ?: $user->name, '_');
+        $filename = "nutrilearn_riwayat_{$slug}_" . now()->format('Ymd') . '.xlsx';
+
+        return response()->download($path, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 
     public function scanFood(
@@ -269,7 +343,7 @@ class NutrilearnController extends Controller
         ]);
 
         $akgId = $validated['akg_standard_id'] ?? $request->user()->akg_standard_id;
-        $calculation = $calc->calculateMenu($validated['items'], $akgId);
+        $calculation = $calc->calculateMenu($validated['items'], $akgId, $request->user());
 
         $queued = false;
         if ($validated['save_to_learning'] ?? true) {
@@ -440,8 +514,6 @@ class NutrilearnController extends Controller
         ]);
     }
 
-    // === DOSEN & ADMIN ENDPOINTS ===
-
     public function listMemory(): JsonResponse
     {
         return response()->json([
@@ -483,13 +555,17 @@ class NutrilearnController extends Controller
         ]);
     }
 
-    public function dosenRecap(): JsonResponse
+    public function dosenRecap(AnthropometryService $antro): JsonResponse
     {
+        $defaultAkg = AkgStandard::where('kategori', 'Laki-laki')
+            ->where('kelompok_umur', '19 - 29 tahun')
+            ->first();
+
         $students = User::where('role', 'mahasiswa')
-            ->with(['mealLogs.items'])
+            ->with(['akgStandard', 'mealLogs.items'])
             ->orderBy('name')
             ->get()
-            ->map(function ($student) {
+            ->map(function ($student) use ($antro, $defaultAkg) {
                 $logs = $student->mealLogs;
                 $totalEnergi = 0;
                 $totalProtein = 0;
@@ -499,12 +575,18 @@ class NutrilearnController extends Controller
                     $totalProtein += $log->items->sum('protein_g');
                     $totalNatrium += $log->items->sum('natrium_mg');
                 }
+                $eval = $antro->evaluate($student, $student->akgStandard ?: $defaultAkg);
+
                 return [
                     'id' => $student->id,
                     'username' => $student->username,
                     'name' => $student->name,
                     'email' => $student->email,
                     'prodi' => $student->prodi,
+                    'imt' => $eval['imt'],
+                    'imt_kategori' => $eval['imt_kategori'],
+                    'imt_badge_tone' => $eval['imt_badge_tone'],
+                    'obesitas_sentral' => $eval['obesitas_sentral'],
                     'total_logs' => $logs->count(),
                     'total_energi_kkal' => round($totalEnergi, 1),
                     'total_protein_g' => round($totalProtein, 1),
@@ -516,7 +598,29 @@ class NutrilearnController extends Controller
         return response()->json(['students' => $students]);
     }
 
-    public function dosenRecapDetail(int $studentId, NutritionCalculatorService $calc): JsonResponse
+    public function exportDosenRecapExcel(SpssExcelExportService $exporter): BinaryFileResponse
+    {
+        $path = $exporter->exportAllStudentsRecap();
+        $filename = 'nutrilearn_rekap_mahasiswa_' . now()->format('Ymd') . '.xlsx';
+
+        return response()->download($path, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
+    public function exportStudentRecapExcel(int $studentId, SpssExcelExportService $exporter): BinaryFileResponse
+    {
+        $student = User::where('role', 'mahasiswa')->findOrFail($studentId);
+        $path = $exporter->exportSingleStudent($student);
+        $slug = Str::slug($student->username ?: $student->name, '_');
+        $filename = "nutrilearn_rekap_{$slug}_" . now()->format('Ymd') . '.xlsx';
+
+        return response()->download($path, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
+    public function dosenRecapDetail(int $studentId, NutritionCalculatorService $calc, AnthropometryService $antro): JsonResponse
     {
         $student = User::where('role', 'mahasiswa')->findOrFail($studentId);
         $akg = $student->akg_standard_id
@@ -531,10 +635,10 @@ class NutrilearnController extends Controller
             ->get();
 
         $allItems = $logs->flatMap(fn ($log) => $log->items);
-        $overall = $calc->summarizeLoggedItems($allItems, $akg);
+        $overall = $calc->summarizeLoggedItems($allItems, $akg, $student);
 
-        $formattedLogs = $logs->map(function ($log) use ($calc, $akg) {
-            $logSummary = $calc->summarizeLoggedItems($log->items, $akg);
+        $formattedLogs = $logs->map(function ($log) use ($calc, $akg, $student) {
+            $logSummary = $calc->summarizeLoggedItems($log->items, $akg, $student);
 
             return [
                 'id' => $log->id,
@@ -569,12 +673,11 @@ class NutrilearnController extends Controller
                 'email' => $student->email,
                 'prodi' => $student->prodi,
             ],
+            'anthropometry' => $antro->evaluate($student, $akg),
             'overall' => $overall,
             'logs' => $formattedLogs,
         ]);
     }
-
-    // === ADMIN ONLY ENDPOINTS ===
 
     public function adminUsers(): JsonResponse
     {

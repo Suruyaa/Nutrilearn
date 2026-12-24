@@ -1,4 +1,3 @@
-                <!-- TAB 7: MANAJEMEN AKUN -->
                 <section x-show="tab === 'admin'" class="space-y-5" style="display: none;">
                     <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
                         <h2 class="font-bold text-slate-900 mb-1">Daftarkan Email Dosen / Admin</h2>
@@ -6,11 +5,11 @@
                         <form @submit.prevent="addCampusUser()" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                             <div class="sm:col-span-3">
                                 <label class="block text-xs font-medium text-slate-600 mb-1">Nama</label>
-                                <input type="text" x-model="newUser.name" required placeholder="Nama Dosen" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                                <input type="text" x-model="newUser.name" required placeholder="Nama Dosen" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-violet-600 focus:outline-none">
                             </div>
                             <div class="sm:col-span-4">
                                 <label class="block text-xs font-medium text-slate-600 mb-1">Email Kampus</label>
-                                <input type="email" x-model="newUser.email" required placeholder="nama@uym.ac.id" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                                <input type="email" x-model="newUser.email" required placeholder="nama@uym.ac.id" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-violet-600 focus:outline-none">
                             </div>
                             <div class="sm:col-span-2">
                                 <label class="block text-xs font-medium text-slate-600 mb-1">Peran</label>

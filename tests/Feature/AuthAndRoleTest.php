@@ -124,14 +124,12 @@ class AuthAndRoleTest extends TestCase
     {
         $admin = User::where('email', 'admin@uym.ac.id')->firstOrFail();
 
-        // Non-campus email rejected
         $this->actingAs($admin)->postJson('/api/admin/users', [
             'name' => 'Dosen Luar',
             'email' => 'dosenluar@gmail.com',
             'role' => 'dosen',
         ])->assertStatus(422);
 
-        // Campus email accepted
         $this->actingAs($admin)->postJson('/api/admin/users', [
             'name' => 'Ibu Dosen Gizi',
             'email' => 'ibu.dosen@uym.ac.id',
@@ -159,13 +157,10 @@ class AuthAndRoleTest extends TestCase
             'password' => 'secret123',
         ]);
 
-        // Mahasiswa cannot delete users
         $this->actingAs($mhs)->deleteJson("/api/admin/users/{$temp->id}")->assertStatus(403);
 
-        // Admin cannot delete themselves
         $this->actingAs($admin)->deleteJson("/api/admin/users/{$admin->id}")->assertStatus(422);
 
-        // Admin can delete other user
         $this->actingAs($admin)->deleteJson("/api/admin/users/{$temp->id}")
             ->assertOk()
             ->assertJson(['deleted' => true]);
@@ -177,22 +172,18 @@ class AuthAndRoleTest extends TestCase
     {
         $mhs = User::where('email', 'mahasiswa@uym.ac.id')->firstOrFail();
 
-        // Simulate Device 2 logging in with a different active_session_id
         $mhs->forceFill(['active_session_id' => 'device-2-active-session-id'])->save();
 
-        // Device 1 (holding a different session id) hits protected page -> immediately logged out & redirected
         $this->actingAs($mhs)
             ->get('/menu')
             ->assertRedirect('/login')
             ->assertSessionHasErrors('session');
 
-        // Device 1 hits protected API -> 401 session_expired
         $this->actingAs($mhs)
             ->getJson('/api/akg')
             ->assertStatus(401)
             ->assertJson(['session_expired' => true]);
 
-        // Cleanup
         $mhs->forceFill(['active_session_id' => null])->save();
     }
 
@@ -212,24 +203,20 @@ class AuthAndRoleTest extends TestCase
             'status' => 'pending',
         ]);
 
-        // Mahasiswa blocked
         $this->actingAs($mhs)->deleteJson("/api/memory/queue/{$q1->id}")->assertStatus(403);
         $this->actingAs($mhs)->deleteJson('/api/memory/queue')->assertStatus(403);
         $this->actingAs($mhs)->getJson("/api/dosen/recap/{$mhs->id}")->assertStatus(403);
 
-        // Dosen can delete single queue item
         $this->actingAs($dosen)->deleteJson("/api/memory/queue/{$q1->id}")
             ->assertOk()
             ->assertJson(['deleted' => true]);
         $this->assertDatabaseMissing('learning_queue', ['id' => $q1->id]);
 
-        // Dosen can clear remaining queue
         $this->actingAs($dosen)->deleteJson('/api/memory/queue')
             ->assertOk()
             ->assertJson(['deleted' => true]);
         $this->assertDatabaseMissing('learning_queue', ['id' => $q2->id]);
 
-        // Create a temporary meal log for mahasiswa and verify detailed 28-nutrient breakdown
         $log = MealLog::create([
             'user_id' => $mhs->id,
             'session_key' => 'user_' . $mhs->id,

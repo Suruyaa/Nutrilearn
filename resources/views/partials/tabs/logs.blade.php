@@ -1,6 +1,15 @@
-                <!-- TAB 4: RIWAYAT LOG -->
                 <section x-show="tab === 'logs'" class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm panel-enter" style="display: none;">
-                    <h2 class="font-bold text-slate-900 mb-4">Riwayat Log Makan Saya</h2>
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="font-bold text-slate-900">Riwayat Log Makan Saya</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Catatan asupan harian yang tersimpan dari Menu Composer dan Scan Makanan.</p>
+                        </div>
+                        <a x-show="!loadingLogs && myLogs.length > 0"
+                           href="/api/menu/logs/export-xlsx"
+                           class="px-4 py-2 rounded-xl uym-blue uym-blue-hover text-white text-xs font-semibold shadow-sm transition btn-press">
+                            Ekspor Excel
+                        </a>
+                    </div>
                     <template x-if="loadingLogs">
                         <div class="space-y-3 animate-pulse">
                             <template x-for="n in 4" :key="n">

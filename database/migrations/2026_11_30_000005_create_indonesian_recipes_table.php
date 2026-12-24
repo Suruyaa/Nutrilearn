@@ -11,7 +11,6 @@ return new class extends Migration
         Schema::create('indonesian_recipes', function (Blueprint $table) {
             $table->id();
             $table->string('title', 255);
-            // Plan A: simpan ingredients saja (tanpa steps) agar hemat RAM & storage 5 GB
             $table->text('ingredients');
             $table->unsignedSmallInteger('num_ingredients')->default(0);
 

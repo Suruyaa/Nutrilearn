@@ -12,6 +12,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Deprecated unused table from binary indo.fta extraction
     }
 };

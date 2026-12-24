@@ -19,7 +19,7 @@ class FoodTkpi extends Model
 
         $lower = mb_strtolower($query);
 
-        // MariaDB FULLTEXT search ranked: exact/prefix match first, then complete TKPI 2019 Cetak rows before Panganku
+        // Rank exact and prefix matches first, then enriched TKPI 2019 rows ahead of Panganku.
         $results = static::query()
             ->select($columns)
             ->whereRaw('MATCH(nama_pangan, nama_latin, kelompok) AGAINST(? IN NATURAL LANGUAGE MODE)', [$query])

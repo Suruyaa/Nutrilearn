@@ -48,9 +48,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Redirect user to Google OAuth 2.0 consent screen with CSRF state protection.
-     */
     public function redirectToGoogle(Request $request): RedirectResponse
     {
         $clientId = trim((string) config('nutrilearn.auth.google.client_id'));
@@ -83,9 +80,6 @@ class AuthController extends Controller
         return redirect()->away('https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params));
     }
 
-    /**
-     * Handle Google OAuth 2.0 callback, verify state + email_verified + campus domain, then JIT login.
-     */
     public function handleGoogleCallback(Request $request, UymAuthService $uymAuth): RedirectResponse
     {
         $expectedState = (string) $request->session()->pull('google_oauth_state', '');
@@ -179,9 +173,6 @@ class AuthController extends Controller
         return redirect()->intended(route('home'));
     }
 
-    /**
-     * Local fallback login (for seeded Admin/Dosen/Dev accounts).
-     */
     public function login(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -219,9 +210,7 @@ class AuthController extends Controller
         return redirect()->route('login');
     }
 
-    /**
-     * Enforce single active device per account and 24-hour idle expiry (no permanent remember cookie).
-     */
+    // Keep one active device per account and disable remember cookies so 24h idle expiry applies.
     private function startSingleSession(Request $request, User $user): void
     {
         Auth::login($user, false);

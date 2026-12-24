@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('username', 64)->nullable()->unique()->after('id'); // NIM / NIDN
+            $table->string('username', 64)->nullable()->unique()->after('id');
             $table->enum('role', ['admin', 'dosen', 'mahasiswa'])->default('mahasiswa')->index()->after('email');
             $table->string('prodi', 100)->nullable()->after('role');
             $table->unsignedBigInteger('akg_standard_id')->nullable()->index()->after('prodi');

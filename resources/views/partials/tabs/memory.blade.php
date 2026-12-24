@@ -1,4 +1,3 @@
-                <!-- TAB 6: AUDIT MEMORI -->
                 <section x-show="tab === 'memory'" class="space-y-4" style="display: none;">
                     <div class="flex items-center justify-between">
                         <div>

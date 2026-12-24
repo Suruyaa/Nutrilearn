@@ -5,10 +5,11 @@ namespace App\Services;
 use App\Models\AkgStandard;
 use App\Models\DbmpExchange;
 use App\Models\FoodTkpi;
+use App\Models\User;
 
 class NutritionCalculatorService
 {
-    private const NUTRIENT_FIELDS = [
+    public const NUTRIENT_FIELDS = [
         'energi_kkal', 'air_g', 'protein_total_g', 'protein_hewani_g', 'protein_nabati_g',
         'lemak_g', 'karbohidrat_g', 'serat_g', 'kalsium_mg', 'fosfor_mg', 'besi_mg',
         'magnesium_mg', 'natrium_mg', 'kalium_mg', 'tembaga_mg', 'seng_mg', 'selenium_mcg',
@@ -16,13 +17,16 @@ class NutritionCalculatorService
         'vit_c_mg', 'folat_mcg', 'vit_b12_mcg', 'vit_d_mcg', 'vit_e_mg', 'vit_k_mcg',
     ];
 
+    public function __construct(
+        private readonly AnthropometryService $anthropometry = new AnthropometryService()
+    ) {}
+
     /**
-     * Deterministic calculation: Zero LLM Math.
      * Formula: (berat_g / 100) * (bdd_persen / 100) * value_per_100g_bdd
      *
      * @param array<int, array{kode_pangan: string, berat_g: float, use_bdd?: bool, urt_label?: ?string}> $items
      */
-    public function calculateMenu(array $items, ?int $akgStandardId = null): array
+    public function calculateMenu(array $items, ?int $akgStandardId = null, ?User $user = null): array
     {
         $codes = array_values(array_unique(array_column($items, 'kode_pangan')));
         $foods = FoodTkpi::whereIn('kode_pangan', $codes)->get()->keyBy('kode_pangan');
@@ -52,7 +56,6 @@ class NutritionCalculatorService
                 $totals[$field] = round($totals[$field] + $val, 2);
             }
 
-            // Check DBMP clinical flags by matching ingredient name
             $dbmpMatch = $this->findDbmpMatch($food->nama_pangan);
             $itemFlags = [];
             if ($dbmpMatch) {
@@ -86,46 +89,22 @@ class NutritionCalculatorService
             ];
         }
 
-        // Compute Na:K ratio (important clinical indicator for hypertension)
         $naKRatio = ($totals['kalium_mg'] > 0)
             ? round($totals['natrium_mg'] / $totals['kalium_mg'], 2)
             : null;
 
-        // Evaluate against AKG Permenkes 2019
-        $akgEval = null;
         $warnings = [];
         $akg = $akgStandardId
             ? AkgStandard::find($akgStandardId)
             : AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
 
-        if ($akg) {
-            $akgMap = [
-                'energi_kkal' => (float) $akg->energi_kkal,
-                'protein_total_g' => (float) $akg->protein_g,
-                'lemak_g' => (float) $akg->lemak_total_g,
-                'karbohidrat_g' => (float) $akg->karbohidrat_g,
-                'serat_g' => (float) $akg->serat_g,
-                'natrium_mg' => (float) $akg->natrium_mg,
-                'kalium_mg' => (float) $akg->kalium_mg,
-                'kalsium_mg' => (float) $akg->kalsium_mg,
-                'besi_mg' => (float) $akg->besi_mg,
-                'vit_c_mg' => (float) $akg->vit_c_mg,
-            ];
+        $antro = $this->anthropometry->evaluate($user, $akg);
+        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro['correction_factor']) : null;
 
-            $percentages = [];
-            foreach ($akgMap as $key => $target) {
-                $percentages[$key] = $target > 0 ? round(($totals[$key] / $target) * 100, 1) : null;
-            }
-
-            $akgEval = [
-                'id' => $akg->id,
-                'label' => "{$akg->kategori} ({$akg->kelompok_umur})",
-                'targets' => $akgMap,
-                'percentages' => $percentages,
-            ];
-
-            if (($percentages['natrium_mg'] ?? 0) >= 80) {
-                $warnings[] = "Asupan Natrium sudah mencapai {$percentages['natrium_mg']}% dari batas AKG harian ({$akg->natrium_mg} mg). Perhatikan risiko hipertensi.";
+        if ($akgEval) {
+            if (($akgEval['percentages']['natrium_mg'] ?? 0) >= 80) {
+                $naTarget = $akgEval['targets']['natrium_mg'];
+                $warnings[] = "Asupan Natrium sudah mencapai {$akgEval['percentages']['natrium_mg']}% dari batas AKG harian ({$naTarget} mg). Perhatikan risiko hipertensi.";
             }
             if ($naKRatio !== null && $naKRatio > 1.0) {
                 $warnings[] = "Rasio Natrium:Kalium tinggi ({$naKRatio}). Disarankan menambah sumber kalium (sayur/buah).";
@@ -137,21 +116,15 @@ class NutritionCalculatorService
             $warnings[] = "Peringatan DBMP ({$flag}): ditemukan pada {$uniqueNames}.";
         }
 
-        $macroKcal = ($totals['protein_total_g'] * 4.0) + ($totals['lemak_g'] * 9.0) + ($totals['karbohidrat_g'] * 4.0);
-        $macroEnergyPercent = $macroKcal > 0 ? [
-            'protein_pct' => round((($totals['protein_total_g'] * 4.0) / $macroKcal) * 100, 1),
-            'lemak_pct' => round((($totals['lemak_g'] * 9.0) / $macroKcal) * 100, 1),
-            'karbohidrat_pct' => round((($totals['karbohidrat_g'] * 4.0) / $macroKcal) * 100, 1),
-        ] : [
-            'protein_pct' => 0.0,
-            'lemak_pct' => 0.0,
-            'karbohidrat_pct' => 0.0,
-        ];
+        $macroEnergyPercent = $this->computeMacroEnergyPercent($totals);
+        $macroBalance = $this->anthropometry->evaluateMacroDistribution($macroEnergyPercent);
 
         return [
             'totals' => $totals,
             'macro_energy_percent' => $macroEnergyPercent,
+            'macro_balance' => $macroBalance,
             'na_k_ratio' => $naKRatio,
+            'anthropometry' => $antro,
             'akg_evaluation' => $akgEval,
             'warnings' => $warnings,
             'items' => $breakdown,
@@ -159,12 +132,9 @@ class NutritionCalculatorService
     }
 
     /**
-     * Aggregate already-logged MealLogItem rows into the same 28-nutrient + AKG structure
-     * used by Menu Composer (Zero LLM Math).
-     *
      * @param iterable<int, \App\Models\MealLogItem> $items
      */
-    public function summarizeLoggedItems(iterable $items, ?AkgStandard $akg = null): array
+    public function summarizeLoggedItems(iterable $items, ?AkgStandard $akg = null, ?User $user = null): array
     {
         $totals = array_fill_keys(self::NUTRIENT_FIELDS, 0.0);
 
@@ -193,36 +163,69 @@ class NutritionCalculatorService
             : null;
 
         $akg ??= AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
-        $akgEval = null;
-        if ($akg) {
-            $akgMap = [
-                'energi_kkal' => (float) $akg->energi_kkal,
-                'protein_total_g' => (float) $akg->protein_g,
-                'lemak_g' => (float) $akg->lemak_total_g,
-                'karbohidrat_g' => (float) $akg->karbohidrat_g,
-                'serat_g' => (float) $akg->serat_g,
-                'natrium_mg' => (float) $akg->natrium_mg,
-                'kalium_mg' => (float) $akg->kalium_mg,
-                'kalsium_mg' => (float) $akg->kalsium_mg,
-                'besi_mg' => (float) $akg->besi_mg,
-                'vit_c_mg' => (float) $akg->vit_c_mg,
-            ];
+        $antro = $this->anthropometry->evaluate($user, $akg);
+        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro['correction_factor']) : null;
 
-            $percentages = [];
-            foreach ($akgMap as $key => $target) {
-                $percentages[$key] = $target > 0 ? round(($totals[$key] / $target) * 100, 1) : null;
-            }
+        $macroEnergyPercent = $this->computeMacroEnergyPercent($totals);
+        $macroBalance = $this->anthropometry->evaluateMacroDistribution($macroEnergyPercent);
 
-            $akgEval = [
-                'id' => $akg->id,
-                'label' => "{$akg->kategori} ({$akg->kelompok_umur})",
-                'targets' => $akgMap,
-                'percentages' => $percentages,
-            ];
+        return [
+            'totals' => $totals,
+            'macro_energy_percent' => $macroEnergyPercent,
+            'macro_balance' => $macroBalance,
+            'na_k_ratio' => $naKRatio,
+            'anthropometry' => $antro,
+            'akg_evaluation' => $akgEval,
+        ];
+    }
+
+    private function buildAkgEvaluation(array $totals, AkgStandard $akg, float $correctionFactor): array
+    {
+        $baseTargets = [
+            'energi_kkal' => (float) $akg->energi_kkal,
+            'protein_total_g' => (float) $akg->protein_g,
+            'lemak_g' => (float) $akg->lemak_total_g,
+            'karbohidrat_g' => (float) $akg->karbohidrat_g,
+            'serat_g' => (float) $akg->serat_g,
+            'natrium_mg' => (float) $akg->natrium_mg,
+            'kalium_mg' => (float) $akg->kalium_mg,
+            'kalsium_mg' => (float) $akg->kalsium_mg,
+            'besi_mg' => (float) $akg->besi_mg,
+            'vit_c_mg' => (float) $akg->vit_c_mg,
+        ];
+
+        $adjustedTargets = [];
+        $percentages = [];
+        $adequacy = [];
+
+        foreach ($baseTargets as $key => $base) {
+            // Keep sodium capped at the AKG safety ceiling even when correction_factor > 1.
+            $target = $key === 'natrium_mg'
+                ? round(min($base, $base * $correctionFactor), 1)
+                : round($base * $correctionFactor, 1);
+
+            $adjustedTargets[$key] = $target;
+            $pct = $target > 0 ? round((($totals[$key] ?? 0.0) / $target) * 100, 1) : null;
+            $percentages[$key] = $pct;
+            $adequacy[$key] = $this->anthropometry->classifyAdequacy($pct);
         }
 
+        return [
+            'id' => $akg->id,
+            'label' => "{$akg->kategori} ({$akg->kelompok_umur})",
+            'correction_factor' => $correctionFactor,
+            'base_targets' => $baseTargets,
+            'targets' => $adjustedTargets,
+            'percentages' => $percentages,
+            'adequacy_categories' => $adequacy,
+        ];
+    }
+
+    private function computeMacroEnergyPercent(array $totals): array
+    {
         $macroKcal = ($totals['protein_total_g'] * 4.0) + ($totals['lemak_g'] * 9.0) + ($totals['karbohidrat_g'] * 4.0);
-        $macroEnergyPercent = $macroKcal > 0 ? [
+
+        return $macroKcal > 0 ? [
             'protein_pct' => round((($totals['protein_total_g'] * 4.0) / $macroKcal) * 100, 1),
             'lemak_pct' => round((($totals['lemak_g'] * 9.0) / $macroKcal) * 100, 1),
             'karbohidrat_pct' => round((($totals['karbohidrat_g'] * 4.0) / $macroKcal) * 100, 1),
@@ -230,13 +233,6 @@ class NutritionCalculatorService
             'protein_pct' => 0.0,
             'lemak_pct' => 0.0,
             'karbohidrat_pct' => 0.0,
-        ];
-
-        return [
-            'totals' => $totals,
-            'macro_energy_percent' => $macroEnergyPercent,
-            'na_k_ratio' => $naKRatio,
-            'akg_evaluation' => $akgEval,
         ];
     }
 
@@ -246,9 +242,6 @@ class NutritionCalculatorService
         return DbmpExchange::where('bahan_makanan', 'LIKE', "%{$firstWord}%")->first();
     }
 
-    /**
-     * Suggest equivalent food swaps from the same DBMP golongan (preferring lower sodium).
-     */
     public function suggestSwaps(DbmpExchange $source, int $limit = 3): array
     {
         return DbmpExchange::where('golongan', $source->golongan)

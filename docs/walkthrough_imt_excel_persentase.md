@@ -1,0 +1,73 @@
+# Walkthrough: Fitur IMT, Persentase Gizi Individu, & Ekspor Excel
+
+Semua fitur dari rencana yang disetujui sudah selesai diimplementasikan beserta pembersihan komentar AI-slop di seluruh file proyek Nutrilearn.
+
+---
+
+## Ringkasan Perubahan
+
+### 1. Database & Model Antropometri
+- `database/migrations/2026_12_15_000001_add_anthropometry_to_users_table.php`: Menambahkan kolom `jenis_kelamin`, `umur_tahun`, `berat_badan_kg`, `tinggi_badan_cm`, dan `lingkar_pinggang_cm` (semuanya nullable) ke tabel `users`.
+- `app/Models/User.php`: Menambahkan 5 atribut antropometri ke `$fillable` dan numeric casts.
+
+### 2. Service Antropometri, Koreksi AKG, & Ekspor Excel Native
+- `app/Services/AnthropometryService.php`:
+  - Perhitungan IMT & klasifikasi Asia-Pasifik (`<18,5` BB Kurang; `18,5–22,9` Normal; `23,0–24,9` BB Lebih; `25,0–29,9` Obesitas I; `≥30,0` Obesitas II) dengan kode numerik `1–5`.
+  - Evaluasi lingkar pinggang opsional (`>90 cm` laki-laki / `>80 cm` perempuan) untuk deteksi obesitas sentral.
+  - Perhitungan BBI Broca modifikasi, BB Adjusted untuk Obesitas II (`BBI + 0,25 × (BB − BBI)`), faktor koreksi AKG (`BB Dasar / BB Ref AKG`), serta klasifikasi tingkat kecukupan (`<80%` Kurang, `80–110%` Cukup, `>110%` Lebih) dan proporsi energi makronutrien (Karbohidrat `55–65%`, Protein `10–15%`, Lemak `20–30%`).
+- `app/Services/NutritionCalculatorService.php`:
+  - Menyatukan evaluasi target AKG individu (dengan batas aman Natrium tidak pernah dinaikkan melebihi batas tabel AKG) dan perhitungan proporsi energi makronutrien untuk `calculateMenu()` dan `summarizeLoggedItems()`.
+- `app/Services/SpssExcelExportService.php`:
+  - Generator `.xlsx` OOXML native 3 worksheet (`Data_Responden`, `Data_PerLog`, `Kamus_Variabel`) tanpa perlu `composer install` — otomatis memakai `ZipArchive` jika tersedia dan memiliki fallback pure-PHP PKZIP (`gzdeflate` / STORE) jika ekstensi `ext-zip` tidak aktif di server.
+  - Sel angka ditulis sebagai numeric OOXML (`<v>...</v>`), nama kolom baris pertama bersih untuk olah data statistik, dan tersedia kode numerik kategori (`Jenis_Kelamin_Kode`, `Kategori_IMT_Kode`, `Obesitas_Sentral_Kode`, `Status_*_Kode`, `Waktu_Makan_Kode`, `Sumber_Kode`).
+
+### 3. Controller, Routing, & OpenAPI
+- `routes/web.php` & `app/Http/Controllers/NutrilearnController.php`:
+  - `GET /api/profile/anthropometry` & `POST /api/profile/anthropometry` (otomatis menyinkronkan `akg_standard_id` user sesuai jenis kelamin & umur).
+  - `GET /api/menu/logs/export-xlsx` (ekspor Excel riwayat makan akun aktif).
+  - `GET /api/dosen/recap/export-xlsx` & `GET /api/dosen/recap/{studentId}/export-xlsx` (ekspor Excel semua mahasiswa / per mahasiswa khusus Dosen & Admin).
+  - Memperkaya payload `dosenRecap()` dan `dosenRecapDetail()` dengan ringkasan IMT, target terkoreksi, dan proporsi energi makronutrien.
+- `public/openapi.yaml`: Mendokumentasikan 5 endpoint baru.
+
+### 4. Antarmuka Modular (Clean UI)
+- `resources/views/partials/tabs/menu-imt-step.blade.php` & `resources/views/partials/tabs/menu.blade.php`:
+  - Membuka `/menu` selalu menampilkan form **Input IMT** terlebih dahulu (terisi otomatis jika pernah disimpan), lalu masuk ke komposisi makanan lewat tombol **`Simpan & Lanjut ke Input Makanan`**.
+  - Menambahkan kartu **Proporsi Energi Makronutrien** (stacked bar 3 warna + `% energi` vs anjuran + `% AKG` + status).
+- `resources/views/partials/header.blade.php`: Satu pill IMT klik-ulang di sebelah `Profil AKG` untuk kembali mengedit IMT tanpa menghapus draft menu.
+- `resources/views/partials/tabs/logs.blade.php`, `resources/views/partials/tabs/recap.blade.php`, & `resources/views/partials/modals/student-recap-detail.blade.php`: Menambahkan kolom IMT, ringkasan antropometri & proporsi makronutrien di modal detail, serta tombol **`Ekspor Excel`**.
+- `resources/views/partials/scripts.blade.php`: State Alpine.js untuk pratinjau IMT live, sinkronisasi AKG otomatis, penyimpanan antropometri, dan metrik makronutrien.
+
+---
+
+## Hasil Verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `php -l` seluruh file PHP baru & ubahan | **Lulus (0 error)** |
+| `node --check` pada script Alpine.js (`scripts.blade.php`) | **Lulus (exit 0)** |
+| `php artisan view:cache` seluruh template Blade | **Lulus (semua Blade terkompilasi bersih)** |
+| PHPUnit unit tests (`AnthropometryAndExportTest`: klasifikasi IMT/BBI/Adjusted/Makro + generator `.xlsx`) | **Lulus (2/2 tests, 41 assertions, 164 ms)** |
+| Validasi `.xlsx` dengan .NET `System.IO.Compression.ZipFile::OpenRead` (mode fallback tanpa `ext-zip`) | **Lulus (8/8 OOXML parts terbaca valid)** |
+| Audit UI copy (`KMK 509`, `(SPSS)`, label dekoratif) | **Bersih (0 temuan di UI)** |
+
+---
+
+## Langkah Deploy ke `cloud.uym.ac.id`
+
+Setelah commit & push dari lokal, jalankan di terminal server **satu baris per satu baris**:
+
+```bash
+git pull
+```
+
+```bash
+php artisan migrate --force
+```
+
+```bash
+php artisan optimize:clear
+```
+
+```bash
+php artisan optimize
+```

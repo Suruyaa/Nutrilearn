@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\Storage;
 
 class VisualRagService
 {
-    /**
-     * Compress uploaded IRL photo (max 800px width, JPEG ~50KB) for Plan A 5 GB storage hygiene.
-     */
     public function storeCompressedImage(UploadedFile $file, string $folder = 'scans/temp'): string
     {
         $maxWidth = config('nutrilearn.limits.max_image_width', 800);
@@ -46,8 +43,6 @@ class VisualRagService
     }
 
     /**
-     * Pure-PHP cosine similarity search over verified_dish_memory (fast for thousands of vectors on 1 GB RAM).
-     *
      * @param float[] $queryVector
      */
     public function findSimilarDishesByVector(array $queryVector, int $topK = 3, float $minScore = 0.65): array

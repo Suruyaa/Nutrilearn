@@ -55,10 +55,7 @@ class GeminiApiService
         return $this->apiKey !== '';
     }
 
-    /**
-     * Analyze food photo via Gemini Vision REST API (temperature 0.0, strict JSON output).
-     * Never asks Gemini to invent nutrition numbers — only dish name, visual description, and ingredients + gram estimates.
-     */
+    // Vision extracts dish and gram estimates only; nutrition math stays deterministic in PHP.
     public function analyzeFoodImage(string $absoluteImagePath, array $fewShotReferences = []): array
     {
         if (!$this->isConfigured()) {
@@ -122,8 +119,6 @@ PROMPT;
     }
 
     /**
-     * Generate text embedding via Gemini Embedding REST API for Visual/Dish RAG.
-     *
      * @return float[]
      */
     public function embedText(string $text): array
@@ -146,9 +141,6 @@ PROMPT;
         return data_get($response->json(), 'embedding.values', []);
     }
 
-    /**
-     * Grounded Nutrition Chatbot (temperature 0.0, Zero-Hallucination).
-     */
     public function chatGrounded(string $userMessage, array $groundedContext, array $recentHistory = []): array
     {
         if (!$this->isConfigured()) {

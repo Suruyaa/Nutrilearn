@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Masuk — Nutrilearn UYM</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,9 +28,9 @@
             font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             text-wrap: balance;
         }
-        .uym-green { background-color: #059669; }
-        .uym-green-hover:hover { background-color: #047857; }
-        .uym-solid-blue { background-color: #2536B8; }
+        .uym-green { background-color: #6D28D9; }
+        .uym-green-hover:hover { background-color: #5B21B6; }
+        .uym-solid-blue { background-color: #4C0B8C; }
         .btn-press { transition: transform 160ms var(--ease-out), background-color 160ms ease; }
         .btn-press:active { transform: scale(0.97); }
     </style>
@@ -39,9 +40,9 @@
     <div class="flex flex-col justify-between min-h-screen p-8 sm:p-14 lg:px-16 lg:pt-20 lg:pb-10">
         <div class="max-w-sm w-full mx-auto lg:mx-0">
             <div class="flex items-center gap-4 mb-8">
-                <img src="{{ asset('images/uym_logo.png') }}" alt="Universitas Yatsi Madani" class="w-16 h-16 object-contain shrink-0">
+                <img src="{{ asset('images/prodi_gizi_logo.png') }}" alt="Program Studi Gizi Universitas Yatsi Madani" class="w-16 h-16 object-contain shrink-0">
                 <div>
-                    <div class="font-brand text-2xl font-extrabold tracking-tight text-[#059669] leading-none">NUTRILEARN</div>
+                    <div class="font-brand text-2xl font-extrabold tracking-tight text-[#4C0B8C] leading-none">NUTRILEARN</div>
                     <div class="font-brand-sub text-[13px] font-medium text-slate-600 mt-1.5 leading-snug">Aplikasi Gizi Dalam Satu Tempat</div>
                 </div>
             </div>
@@ -55,7 +56,7 @@
                 </div>
             @endif
 
-            <a href="{{ route('auth.google') }}" class="w-full py-3 px-4 uym-green uym-green-hover text-white rounded-xl text-sm font-semibold tracking-[-0.01em] flex items-center justify-center gap-3 shadow-sm btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#059669]">
+            <a href="{{ route('auth.google') }}" class="w-full py-3 px-4 uym-green uym-green-hover text-white rounded-xl text-sm font-semibold tracking-[-0.01em] flex items-center justify-center gap-3 shadow-sm btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#6D28D9]">
                 <span class="w-6 h-6 rounded-full bg-white flex items-center justify-center">
                     <svg class="w-4 h-4" viewBox="0 0 24 24">
                         <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
@@ -84,11 +85,11 @@
                     @csrf
                     <div>
                         <label for="identity" class="block text-xs font-semibold text-slate-700 mb-1">Email atau Username</label>
-                        <input id="identity" type="text" name="identity" value="{{ old('identity') }}" required placeholder="admin@uym.ac.id" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-[#059669] focus:border-[#059669] focus:outline-none">
+                        <input id="identity" type="text" name="identity" value="{{ old('identity') }}" required placeholder="admin@uym.ac.id" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-[#6D28D9] focus:border-[#6D28D9] focus:outline-none">
                     </div>
                     <div>
                         <label for="password" class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
-                        <input id="password" type="password" name="password" required placeholder="••••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-[#059669] focus:border-[#059669] focus:outline-none">
+                        <input id="password" type="password" name="password" required placeholder="••••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-[#6D28D9] focus:border-[#6D28D9] focus:outline-none">
                     </div>
                     <button type="submit" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold tracking-wide btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-900">
                         Masuk Lokal
@@ -103,7 +104,7 @@
     </div>
 
     <div id="foodFieldPanel"
-         class="hidden lg:flex relative overflow-hidden uym-green text-white flex-col items-center justify-center p-12 min-h-screen h-full select-none"
+         class="hidden lg:flex relative overflow-hidden uym-solid-blue text-white flex-col items-center justify-center p-12 min-h-screen h-full select-none"
          x-data="nutritionNews()" x-init="start()">
 
         <canvas id="foodFieldCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
@@ -112,7 +113,7 @@
              @mouseenter="paused = true" @mouseleave="paused = false">
             <div class="flex items-center justify-between gap-4">
                 <div>
-                    <span class="inline-block px-3 py-1 rounded-full uym-solid-blue text-white text-xs font-semibold tracking-wide mb-2.5 shadow-sm">
+                    <span class="inline-block px-3 py-1 rounded-full uym-green text-white text-xs font-semibold tracking-wide mb-2.5 shadow-sm">
                         Berita &amp; Info Gizi
                     </span>
                     <h2 class="font-display text-3xl font-extrabold tracking-tight leading-tight">Wawasan Nutrisi Harian</h2>
@@ -127,7 +128,7 @@
                 <template x-for="cat in categories" :key="cat.key">
                     <button type="button" @click="selectCategory(cat.key)"
                             :class="activeCategory === cat.key
-                                ? 'uym-solid-blue text-white border-transparent shadow-sm font-semibold'
+                                ? 'uym-green text-white border-transparent shadow-sm font-semibold'
                                 : 'bg-white/15 hover:bg-white/25 text-white border-white/25 font-medium'"
                             class="px-3.5 py-1.5 rounded-full text-xs border transition btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             x-text="cat.label"></button>
@@ -135,7 +136,7 @@
             </div>
 
             <div id="newsDepthCard" class="bg-white text-slate-800 rounded-2xl overflow-hidden border border-white/90 will-change-transform"
-                 style="box-shadow: 0 24px 48px -16px rgba(6, 78, 59, 0.36), 0 8px 18px -6px rgba(6, 78, 59, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);">
+                 style="box-shadow: 0 24px 48px -16px rgba(36, 5, 68, 0.42), 0 8px 18px -6px rgba(36, 5, 68, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);">
                 <div class="p-7 min-h-[280px] flex flex-col justify-between transition-opacity duration-200"
                      :class="(transitioning || loading) ? 'opacity-40' : 'opacity-100'">
                     <div>
@@ -149,14 +150,14 @@
                     </div>
 
                     <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-2 text-xs font-semibold text-[#2536B8] min-w-0">
+                        <div class="flex items-center gap-2 text-xs font-semibold text-[#4C0B8C] min-w-0">
                             <span class="w-2 h-2 rounded-full uym-solid-blue shrink-0"></span>
                             <span class="truncate" x-text="current().highlight"></span>
                         </div>
                         <div class="flex items-center gap-3 shrink-0">
                             <template x-if="current().url">
                                 <a :href="current().url" target="_blank" rel="noopener noreferrer"
-                                   class="text-xs font-semibold text-[#047857] hover:text-[#065F46] hover:underline focus-visible:outline-none focus-visible:underline">
+                                   class="text-xs font-semibold text-[#6D28D9] hover:text-[#4C0B8C] hover:underline focus-visible:outline-none focus-visible:underline">
                                     Baca ↗
                                 </a>
                             </template>
@@ -166,7 +167,6 @@
                 </div>
             </div>
 
-            <!-- Slide Indicators with Active Progress Pill -->
             <div class="flex items-center justify-center gap-2">
                 <template x-for="(item, i) in items" :key="activeCategory + '-' + i">
                     <button type="button" @click="goTo(i)" :aria-label="`Berita ${i + 1}`"
@@ -280,7 +280,6 @@
             };
         }
 
-        // Antigravity-style radial ring particle field — 100% pre-rendered food icons (zero-lag 60fps)
         (function initFoodField() {
             const panel = document.getElementById('foodFieldPanel');
             const canvas = document.getElementById('foodFieldCanvas');
@@ -288,7 +287,7 @@
             const ctx = canvas.getContext('2d', { alpha: true });
             const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-            // Pre-render food icons ONCE to offscreen bitmaps (avoids slow per-frame CPU emoji fillText)
+            // Pre-render emoji icons once to offscreen bitmaps to avoid per-frame fillText cost.
             const foodChars = ['🍎', '🥑', '🥦', '🥕', '🍅', '🍌', '🥚', '🐟', '🍚', '🥗', '🥛', '🍊', '🍇', '🌽', '🍓', '🍗'];
             const sprites = foodChars.map((ch) => {
                 const off = document.createElement('canvas');
@@ -369,7 +368,6 @@
                     mouse.y += (mouse.ty - mouse.y) * 0.18;
                 }
 
-                // Spring-interpolated layered parallax depth (Apple Design + Emil Design Eng)
                 if (!reducedMotion && width > 0 && height > 0) {
                     const nx = mouse.active ? ((mouse.x / width) - 0.5) * 2 : 0;
                     const ny = mouse.active ? ((mouse.y / height) - 0.5) * 2 : 0;

@@ -18,7 +18,6 @@ return new class extends Migration
             $table->string('sumber_data', 100)->nullable();
             $table->decimal('bdd_persen', 6, 2)->default(100.00);
 
-            // Makro per 100g BDD
             $table->decimal('air_g', 8, 2)->nullable();
             $table->decimal('energi_kkal', 8, 2)->nullable();
             $table->decimal('protein_total_g', 8, 2)->nullable();
@@ -29,7 +28,6 @@ return new class extends Migration
             $table->decimal('serat_g', 8, 2)->nullable();
             $table->decimal('abu_g', 8, 2)->nullable();
 
-            // Mineral per 100g BDD (termasuk Natrium!)
             $table->decimal('kalsium_mg', 10, 2)->nullable();
             $table->decimal('fosfor_mg', 10, 2)->nullable();
             $table->decimal('besi_mg', 10, 2)->nullable();
@@ -40,7 +38,6 @@ return new class extends Migration
             $table->decimal('seng_mg', 10, 2)->nullable();
             $table->decimal('selenium_mcg', 10, 2)->nullable();
 
-            // Vitamin per 100g BDD
             $table->decimal('vit_a_mcg', 10, 2)->nullable();
             $table->decimal('retinol_mcg', 10, 2)->nullable();
             $table->decimal('beta_karoten_mcg', 10, 2)->nullable();

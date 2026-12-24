@@ -17,7 +17,7 @@ return [
         'jpeg_quality' => 75,
     ],
     'quality_gate' => [
-        'mode' => 'auto', // Plan A decision: Full Otomatis
+        'mode' => 'auto',
         'min_gram_per_item' => 1.0,
         'max_gram_per_item' => 2000.0,
         'max_total_dish_gram' => 3000.0,

@@ -15,7 +15,7 @@ return new class extends Migration
             $table->date('log_date')->index();
             $table->enum('meal_type', ['pagi', 'siang', 'malam', 'selingan'])->default('siang');
             $table->string('dish_name', 200)->nullable();
-            $table->string('source', 32)->default('manual'); // manual | scan
+            $table->string('source', 32)->default('manual');
             $table->timestamps();
         });
 
@@ -42,11 +42,11 @@ return new class extends Migration
             $table->string('dish_name', 200);
             $table->string('image_path', 255)->nullable();
             $table->text('visual_description')->nullable();
-            $table->longText('embedding_json')->nullable(); // float[] untuk PHP cosine similarity
-            $table->json('components_json'); // [{kode_pangan, nama_pangan, berat_g, urt}]
+            $table->longText('embedding_json')->nullable();
+            $table->json('components_json');
             $table->enum('status', ['auto_verified', 'pending_review', 'rejected'])->default('auto_verified')->index();
             $table->unsignedInteger('verified_count')->default(1);
-            $table->string('source', 32)->default('user_correction'); // user_correction | auto_enrichment
+            $table->string('source', 32)->default('user_correction');
             $table->text('audit_note')->nullable();
             $table->timestamps();
 

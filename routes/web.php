@@ -4,7 +4,6 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\NutrilearnController;
 use Illuminate\Support\Facades\Route;
 
-// Public Landing, API Docs & Auth Routes (Google OAuth Kampus + Local Admin Fallback)
 Route::get('/', [AuthController::class, 'showLanding'])->name('landing');
 Route::view('/docs', 'docs')->name('docs');
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -14,7 +13,6 @@ Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->middlew
 Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->middleware('throttle:20,1')->name('auth.google.callback');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-// Protected Application Routes (Wajib Login, 1 Akun = 1 Device Aktif, Idle Max 24 Jam)
 Route::middleware(['auth', 'single.session'])->group(function () {
     Route::get('/menu', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'menu'))->name('home');
     Route::get('/scan', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'scan'));
@@ -25,18 +23,19 @@ Route::middleware(['auth', 'single.session'])->group(function () {
     Route::get('/akun', fn (\Illuminate\Http\Request $r) => app(NutrilearnController::class)->index($r, 'admin'))->middleware('role:admin');
 
     Route::prefix('api')->group(function () {
-        // Semua role (mahasiswa, dosen, admin)
         Route::get('/foods/search', [NutrilearnController::class, 'searchFoods']);
         Route::get('/akg', [NutrilearnController::class, 'listAkg']);
         Route::post('/profile/akg', [NutrilearnController::class, 'updateAkgProfile']);
+        Route::get('/profile/anthropometry', [NutrilearnController::class, 'getAnthropometryProfile']);
+        Route::post('/profile/anthropometry', [NutrilearnController::class, 'updateAnthropometryProfile']);
         Route::post('/menu/calculate', [NutrilearnController::class, 'calculateMenu']);
         Route::post('/menu/save', [NutrilearnController::class, 'saveMealLog']);
         Route::get('/menu/logs', [NutrilearnController::class, 'listMealLogs']);
+        Route::get('/menu/logs/export-xlsx', [NutrilearnController::class, 'exportMyLogsExcel']);
         Route::post('/scan', [NutrilearnController::class, 'scanFood']);
         Route::post('/scan/confirm', [NutrilearnController::class, 'confirmScan']);
         Route::post('/chat', [NutrilearnController::class, 'chat']);
 
-        // Khusus Dosen / Ahli Gizi & Admin
         Route::middleware('role:admin,dosen')->group(function () {
             Route::get('/memory', [NutrilearnController::class, 'listMemory']);
             Route::delete('/memory/queue', [NutrilearnController::class, 'clearLearningQueue']);
@@ -44,10 +43,11 @@ Route::middleware(['auth', 'single.session'])->group(function () {
             Route::delete('/memory/{id}', [NutrilearnController::class, 'deleteMemory'])->whereNumber('id');
             Route::post('/memory/process-now', [NutrilearnController::class, 'runLearningNow']);
             Route::get('/dosen/recap', [NutrilearnController::class, 'dosenRecap']);
+            Route::get('/dosen/recap/export-xlsx', [NutrilearnController::class, 'exportDosenRecapExcel']);
             Route::get('/dosen/recap/{studentId}', [NutrilearnController::class, 'dosenRecapDetail'])->whereNumber('studentId');
+            Route::get('/dosen/recap/{studentId}/export-xlsx', [NutrilearnController::class, 'exportStudentRecapExcel'])->whereNumber('studentId');
         });
 
-        // Khusus Admin
         Route::middleware('role:admin')->group(function () {
             Route::get('/admin/users', [NutrilearnController::class, 'adminUsers']);
             Route::post('/admin/users', [NutrilearnController::class, 'createCampusUser']);

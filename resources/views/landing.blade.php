@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nutrilearn — Aplikasi Gizi Universitas Yatsi Madani</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,10 +26,10 @@
             font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
             text-wrap: balance;
         }
-        .uym-green { background-color: #059669; }
-        .uym-green-hover:hover { background-color: #047857; }
-        .uym-blue { background-color: #2536B8; }
-        .uym-blue-hover:hover { background-color: #1E2B96; }
+        .uym-green { background-color: #6D28D9; }
+        .uym-green-hover:hover { background-color: #5B21B6; }
+        .uym-blue { background-color: #4C0B8C; }
+        .uym-blue-hover:hover { background-color: #3A086B; }
         .topbar-glass {
             background-color: rgba(255, 255, 255, 0.88);
             backdrop-filter: blur(18px) saturate(160%);
@@ -57,13 +58,12 @@
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
-    <!-- Sticky Frosted Topbar (single translucent chrome layer) -->
     <header class="sticky top-0 z-40 topbar-glass border-b border-slate-200/80">
         <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
             <a href="/" class="flex items-center gap-3 shrink-0">
-                <img src="{{ asset('images/uym_logo.png') }}" alt="Universitas Yatsi Madani" class="w-10 h-10 object-contain">
+                <img src="{{ asset('images/prodi_gizi_logo.png') }}" alt="Program Studi Gizi Universitas Yatsi Madani" class="w-11 h-11 object-contain">
                 <div>
-                    <div class="font-brand text-lg font-extrabold tracking-tight text-[#059669] leading-none">NUTRILEARN</div>
+                    <div class="font-brand text-lg font-extrabold tracking-tight text-[#4C0B8C] leading-none">NUTRILEARN</div>
                     <div class="font-brand-sub text-[11px] font-medium text-slate-600 mt-0.5 leading-none">Aplikasi Gizi Dalam Satu Tempat</div>
                 </div>
             </a>
@@ -89,15 +89,13 @@
         </div>
     </header>
 
-    <!-- HERO: Asymmetric Split with Live Interactive Nutrition Simulator -->
     <section class="max-w-6xl mx-auto px-5 sm:px-8 pt-14 pb-20 lg:pt-20 lg:pb-28">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
 
-            <!-- Left Editorial Copy -->
             <div class="lg:col-span-6 space-y-6 hero-enter">
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-[#047857] text-xs font-semibold">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-50 border border-violet-200/80 text-[#5B21B6] text-xs font-semibold">
                     <span class="w-2 h-2 rounded-full uym-green"></span>
-                    Program Studi Ilmu Gizi • Universitas Yatsi Madani
+                    Program Studi Gizi • Universitas Yatsi Madani
                 </div>
 
                 <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.12]">
@@ -132,31 +130,27 @@
                 </div>
             </div>
 
-            <!-- Right Interactive Nutrition Preview Card (Spring 3D Depth) -->
             <div class="lg:col-span-6 hero-enter-delay" style="perspective: 1100px;" x-data="heroDemo()">
                 <div data-parallax="4.5" class="bg-white rounded-2xl border border-slate-200/90 hero-card-depth overflow-hidden">
-                    <!-- Top Solid Header Strip -->
-                    <div class="px-6 py-4 uym-green text-white flex items-center justify-between gap-3">
+                    <div class="px-6 py-4 uym-blue text-white flex items-center justify-between gap-3">
                         <div>
-                            <div class="text-[11px] font-medium text-emerald-100">Simulasi Analisis Menu • AKG 19–29 th</div>
+                            <div class="text-[11px] font-medium text-purple-200">Simulasi Analisis Menu • AKG 19–29 th</div>
                             <div class="font-display text-base font-bold tracking-tight" x-text="meal().name"></div>
                         </div>
                         <span class="px-2.5 py-1 rounded-lg bg-white/15 border border-white/25 text-[11px] font-semibold tabular-nums" x-text="`${meal().kcal} kkal`"></span>
                     </div>
 
-                    <!-- Meal Switcher Tabs -->
                     <div class="px-6 pt-4 flex flex-wrap gap-1.5 border-b border-slate-100 pb-3.5">
                         <template x-for="(m, i) in meals" :key="m.id">
                             <button type="button" @click="selected = i"
                                     :class="selected === i
-                                        ? 'uym-blue text-white border-transparent'
+                                        ? 'uym-green text-white border-transparent'
                                         : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 border-transparent'"
                                     class="px-3 py-1.5 rounded-lg text-xs font-semibold border btn-press"
                                     x-text="m.short"></button>
                         </template>
                     </div>
 
-                    <!-- Ingredients & Live Nutrient Breakdown -->
                     <div class="p-6 space-y-5">
                         <div class="space-y-2">
                             <template x-for="ing in meal().items" :key="ing.name">
@@ -167,7 +161,6 @@
                             </template>
                         </div>
 
-                        <!-- Macro & Sodium Progress Bars -->
                         <div class="space-y-3 pt-1">
                             <div>
                                 <div class="flex justify-between text-xs mb-1">
@@ -185,7 +178,7 @@
                                     <span class="font-semibold text-slate-900 tabular-nums" x-text="`${meal().protein} g (${meal().akgProtein}% AKG)`"></span>
                                 </div>
                                 <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                                    <div class="h-full uym-blue rounded-full bar-fill" :style="`width: ${Math.min(100, meal().akgProtein)}%`"></div>
+                                    <div class="h-full bg-sky-500 rounded-full bar-fill" :style="`width: ${Math.min(100, meal().akgProtein)}%`"></div>
                                 </div>
                             </div>
 
@@ -195,12 +188,11 @@
                                     <span class="font-semibold tabular-nums" :class="meal().naHigh ? 'text-rose-600' : 'text-[#047857]'" x-text="`${meal().sodium} mg (${meal().akgNa}% AKG)`"></span>
                                 </div>
                                 <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                                    <div class="h-full rounded-full bar-fill" :class="meal().naHigh ? 'bg-rose-500' : 'uym-green'" :style="`width: ${Math.min(100, meal().akgNa)}%`"></div>
+                                    <div class="h-full rounded-full bar-fill" :class="meal().naHigh ? 'bg-rose-500' : 'bg-[#059669]'" :style="`width: ${Math.min(100, meal().akgNa)}%`"></div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Clinical Evaluation Note -->
                         <div class="p-3.5 rounded-xl text-xs leading-relaxed border"
                              :class="meal().naHigh ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-900'"
                              x-text="meal().note"></div>
@@ -210,36 +202,34 @@
         </div>
     </section>
 
-    <!-- DATA FOUNDATION BAND: Solid UYM Blue (#2536B8) -->
-    <section id="referensi" class="uym-blue text-white">
+    <section id="referensi" class="scroll-mt-16 uym-blue text-white">
         <div class="max-w-6xl mx-auto px-5 sm:px-8 py-14">
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0 lg:divide-x lg:divide-white/20">
                 <div class="lg:pr-8">
                     <div class="font-display text-3xl sm:text-4xl font-extrabold tabular-nums">5.294</div>
                     <div class="text-sm font-semibold text-white mt-1.5">Bahan Pangan TKPI</div>
-                    <div class="text-xs text-blue-100 mt-0.5">Kementerian Kesehatan RI</div>
+                    <div class="text-xs text-purple-200 mt-0.5">Kementerian Kesehatan RI</div>
                 </div>
                 <div class="lg:px-8">
                     <div class="font-display text-3xl sm:text-4xl font-extrabold tabular-nums">28</div>
                     <div class="text-sm font-semibold text-white mt-1.5">Parameter Zat Gizi</div>
-                    <div class="text-xs text-blue-100 mt-0.5">Makro, mineral, vitamin &amp; BDD%</div>
+                    <div class="text-xs text-purple-200 mt-0.5">Makro, mineral, vitamin &amp; BDD%</div>
                 </div>
                 <div class="lg:px-8">
                     <div class="font-display text-3xl sm:text-4xl font-extrabold tabular-nums">164</div>
                     <div class="text-sm font-semibold text-white mt-1.5">Penukar DBMP</div>
-                    <div class="text-xs text-blue-100 mt-0.5">Daftar penukar PERSAGI</div>
+                    <div class="text-xs text-purple-200 mt-0.5">Daftar penukar PERSAGI</div>
                 </div>
                 <div class="lg:pl-8">
                     <div class="font-display text-3xl sm:text-4xl font-extrabold tabular-nums">26</div>
                     <div class="text-sm font-semibold text-white mt-1.5">Kelompok AKG</div>
-                    <div class="text-xs text-blue-100 mt-0.5">Permenkes No. 28 Tahun 2019</div>
+                    <div class="text-xs text-purple-200 mt-0.5">Permenkes No. 28 Tahun 2019</div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- FEATURES: Varied Hierarchy (Flagship Feature + Supporting Two-Column List) -->
-    <section id="fitur" class="max-w-6xl mx-auto px-5 sm:px-8 py-20 lg:py-24 space-y-16">
+    <section id="fitur" class="scroll-mt-16 max-w-6xl mx-auto px-5 sm:px-8 py-20 lg:py-24 space-y-16">
         <div class="max-w-2xl">
             <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
                 Dirancang mengikuti alur kerja praktikum Ilmu Gizi.
@@ -249,10 +239,9 @@
             </p>
         </div>
 
-        <!-- Flagship Feature Row -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-slate-50 rounded-2xl border border-slate-200/80 p-7 sm:p-10">
             <div class="lg:col-span-6 space-y-4">
-                <div class="inline-block px-3 py-1 rounded-lg bg-emerald-100 text-[#047857] text-xs font-semibold">Fitur Utama</div>
+                <div class="inline-block px-3 py-1 rounded-lg bg-violet-100 text-[#5B21B6] text-xs font-semibold">Fitur Utama</div>
                 <h3 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                     Menu Composer &amp; Kalkulator % AKG
                 </h3>
@@ -269,7 +258,7 @@
             <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-6 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <span class="text-xs font-semibold text-slate-900">Ringkasan Evaluasi Gizi</span>
-                    <span class="text-xs font-semibold text-[#2536B8]">Permenkes 2019</span>
+                    <span class="text-xs font-semibold text-[#4C0B8C]">Permenkes 2019</span>
                 </div>
                 <div class="grid grid-cols-3 gap-3">
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
@@ -278,20 +267,19 @@
                     </div>
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                         <div class="text-[11px] text-slate-500">Protein</div>
-                        <div class="font-display text-lg font-bold text-[#059669] mt-0.5 tabular-nums">34,2 g</div>
+                        <div class="font-display text-lg font-bold text-[#6D28D9] mt-0.5 tabular-nums">34,2 g</div>
                     </div>
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                         <div class="text-[11px] text-slate-500">Rasio Na:K</div>
-                        <div class="font-display text-lg font-bold text-[#2536B8] mt-0.5 tabular-nums">0,42</div>
+                        <div class="font-display text-lg font-bold text-[#4C0B8C] mt-0.5 tabular-nums">0,42</div>
                     </div>
                 </div>
-                <div class="text-xs text-slate-600 bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-3">
+                <div class="text-xs text-slate-600 bg-violet-50/70 border border-violet-200/70 rounded-xl p-3">
                     Keseimbangan natrium dan kalium berada dalam rentang aman untuk profil dewasa (19–29 tahun).
                 </div>
             </div>
         </div>
 
-        <!-- Supporting Features: Clean Typographic 3-Column Strip (no redundant box borders) -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-10 pt-2 border-t border-slate-200">
             <div class="pt-6 space-y-2.5">
                 <div class="w-10 h-10 rounded-xl uym-green text-white flex items-center justify-center">
@@ -325,8 +313,7 @@
         </div>
     </section>
 
-    <!-- LIVE INDONESIAN NUTRITION NEWS SECTION -->
-    <section id="berita" class="bg-slate-50 border-y border-slate-200/80 py-20" x-data="landingNews()">
+    <section id="berita" class="scroll-mt-16 bg-slate-50 border-y border-slate-200/80 py-20" x-data="landingNews()">
         <div class="max-w-6xl mx-auto px-5 sm:px-8 space-y-8">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
@@ -365,7 +352,7 @@
                         <div class="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs">
                             <span class="font-medium text-slate-500" x-text="item.highlight"></span>
                             <template x-if="item.url">
-                                <a :href="item.url" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#047857] hover:underline">
+                                <a :href="item.url" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#6D28D9] hover:underline">
                                     Baca ↗
                                 </a>
                             </template>
@@ -376,24 +363,23 @@
         </div>
     </section>
 
-    <!-- FINAL SOLID EMERALD CTA -->
     <section class="max-w-6xl mx-auto px-5 sm:px-8 py-20">
-        <div class="uym-green rounded-3xl px-8 py-12 sm:px-14 sm:py-14 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <div class="uym-blue rounded-3xl px-8 py-12 sm:px-14 sm:py-14 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-8">
             <div class="max-w-xl">
                 <h2 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
                     Siap mulai analisis gizi hari ini?
                 </h2>
-                <p class="text-sm sm:text-base text-emerald-50 mt-2 leading-relaxed">
+                <p class="text-sm sm:text-base text-purple-100 mt-2 leading-relaxed">
                     Gunakan akun Google resmi Universitas Yatsi Madani untuk langsung mengakses Menu Composer, Scan Foto Makanan, dan Asisten Gizi.
                 </p>
             </div>
             <div class="shrink-0">
                 @auth
-                    <a href="/menu" class="inline-flex items-center justify-center px-6 py-3.5 bg-white hover:bg-emerald-50 text-[#047857] rounded-xl text-sm font-bold btn-press shadow-sm">
+                    <a href="/menu" class="inline-flex items-center justify-center px-6 py-3.5 bg-white hover:bg-violet-50 text-[#4C0B8C] rounded-xl text-sm font-bold btn-press shadow-sm">
                         Buka Aplikasi
                     </a>
                 @else
-                    <a href="{{ route('login') }}" class="inline-flex items-center justify-center px-6 py-3.5 bg-white hover:bg-emerald-50 text-[#047857] rounded-xl text-sm font-bold btn-press shadow-sm">
+                    <a href="{{ route('login') }}" class="inline-flex items-center justify-center px-6 py-3.5 bg-white hover:bg-violet-50 text-[#4C0B8C] rounded-xl text-sm font-bold btn-press shadow-sm">
                         Masuk ke Nutrilearn
                     </a>
                 @endauth
@@ -401,18 +387,17 @@
         </div>
     </section>
 
-    <!-- QUIET FOOTER -->
     <footer class="border-t border-slate-200/80 py-8">
         <div class="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
             <div class="flex items-center gap-2.5">
-                <img src="{{ asset('images/uym_logo.png') }}" alt="UYM" class="w-6 h-6 object-contain">
-                <span class="font-medium text-slate-700">Nutrilearn • Program Studi Ilmu Gizi Universitas Yatsi Madani</span>
+                <img src="{{ asset('images/prodi_gizi_logo.png') }}" alt="Program Studi Gizi UYM" class="w-7 h-7 object-contain">
+                <span class="font-medium text-slate-700">Nutrilearn • Program Studi Gizi Universitas Yatsi Madani</span>
             </div>
             <div class="flex items-center gap-5">
                 <a href="#fitur" class="hover:text-slate-900">Fitur</a>
                 <a href="#referensi" class="hover:text-slate-900">Referensi</a>
                 <a href="{{ route('docs') }}" class="hover:text-slate-900">Dokumentasi</a>
-                <a href="{{ route('login') }}" class="hover:text-slate-900 font-semibold text-[#059669]">Masuk</a>
+                <a href="{{ route('login') }}" class="hover:text-slate-900 font-semibold text-[#6D28D9]">Masuk</a>
             </div>
         </div>
     </footer>

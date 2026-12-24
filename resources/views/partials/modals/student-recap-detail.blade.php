@@ -1,4 +1,3 @@
-<!-- MODAL: DETAIL MAKANAN & 28 ZAT GIZI MAHASISWA (REKAP DOSEN & ADMIN) -->
 <div x-show="showStudentDetailModal"
      @keydown.escape.window="showStudentDetailModal = false"
      @click.self="showStudentDetailModal = false"
@@ -20,8 +19,7 @@
          x-transition:leave-end="opacity-0 scale-95 translate-y-2"
          class="w-full max-w-4xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
 
-        <!-- Solid Emerald Header -->
-        <div class="px-6 py-4 uym-blue text-white flex items-center justify-between gap-3 shrink-0">
+        <div class="px-6 py-4 nutri-solid-blue text-white flex items-center justify-between gap-3 shrink-0">
             <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                     <h3 class="font-display text-base font-bold leading-tight truncate"
@@ -30,7 +28,7 @@
                           class="px-2 py-0.5 rounded-lg bg-white/15 text-[11px] font-mono font-semibold text-white"
                           x-text="studentDetail?.student?.username"></span>
                 </div>
-                <p class="text-xs text-emerald-50 mt-0.5"
+                <p class="text-xs text-purple-200 mt-0.5"
                    x-text="activeRecapSummary()?.akg_evaluation?.label
                        ? `Profil AKG: ${activeRecapSummary().akg_evaluation.label} • ${studentDetail?.logs?.length ?? 0} Log Makan • 28 Zat Gizi`
                        : 'Rincian Makanan & 28 Zat Gizi • TKPI & AKG Permenkes 2019'"></p>
@@ -41,7 +39,6 @@
             </button>
         </div>
 
-        <!-- Selector Log Makan (Total Semua vs Per Log) -->
         <div x-show="!loadingStudentDetail && studentDetail && studentDetail.logs.length > 0"
              class="px-6 py-3 bg-slate-50 border-b border-slate-200/80 flex items-center gap-2 overflow-x-auto shrink-0">
             <button type="button"
@@ -61,7 +58,6 @@
             </template>
         </div>
 
-        <!-- Loading Skeleton -->
         <div x-show="loadingStudentDetail" class="p-6 space-y-5 animate-pulse bg-white overflow-y-auto">
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <template x-for="n in 4" :key="'sd-sk-' + n">
@@ -82,24 +78,37 @@
             </div>
         </div>
 
-        <!-- Empty State -->
         <div x-show="!loadingStudentDetail && studentDetail && studentDetail.logs.length === 0"
              class="p-10 text-center bg-white">
             <p class="text-sm font-semibold text-slate-700">Belum ada log makan yang dicatat.</p>
             <p class="text-xs text-slate-500 mt-1">Mahasiswa ini belum menyimpan riwayat asupan dari Menu Composer maupun Scan Foto.</p>
         </div>
 
-        <!-- Scrollable White Body -->
         <template x-if="!loadingStudentDetail && studentDetail && studentDetail.logs.length > 0 && activeRecapSummary()">
             <div class="p-6 overflow-y-auto space-y-6 text-xs tabular-nums bg-white">
 
-                <!-- 1. 4 KARTU RINGKASAN UTAMA + % AKG (GAYA MENU COMPOSER) -->
+                <template x-if="studentDetail.anthropometry?.has_profile">
+                    <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                            <span class="font-bold text-slate-800" x-text="`${studentDetail.anthropometry.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}, ${studentDetail.anthropometry.umur_tahun || '-'} thn`"></span>
+                            <span class="text-slate-600" x-text="`BB ${studentDetail.anthropometry.berat_badan_kg} kg • TB ${studentDetail.anthropometry.tinggi_badan_cm} cm`"></span>
+                            <template x-if="studentDetail.anthropometry.lingkar_pinggang_cm">
+                                <span :class="studentDetail.anthropometry.obesitas_sentral ? 'text-rose-600 font-semibold' : 'text-slate-600'"
+                                      x-text="`LP ${studentDetail.anthropometry.lingkar_pinggang_cm} cm${studentDetail.anthropometry.obesitas_sentral ? ' (Obesitas Sentral)' : ''}`"></span>
+                            </template>
+                            <span class="text-slate-500" x-text="`BBI ${studentDetail.anthropometry.bbi_kg} kg • Koreksi ${Number(studentDetail.anthropometry.correction_factor).toFixed(2)}×`"></span>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0"
+                              :class="imtBadgeClass(studentDetail.anthropometry.imt_badge_tone)"
+                              x-text="`IMT ${Number(studentDetail.anthropometry.imt).toFixed(2)} • ${studentDetail.anthropometry.imt_kategori}`"></span>
+                    </div>
+                </template>
+
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    <!-- Energi -->
                     <div class="rounded-2xl border border-slate-200/80 p-3.5 bg-slate-50/60">
                         <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                             <span>Energi</span>
-                            <span class="text-[#059669]" x-text="`${activeRecapSummary().akg_evaluation?.percentages?.energi_kkal ?? 0}% AKG`"></span>
+                            <span class="text-[#6D28D9]" x-text="`${activeRecapSummary().akg_evaluation?.percentages?.energi_kkal ?? 0}% AKG`"></span>
                         </div>
                         <div class="mt-1 text-lg font-extrabold text-slate-900" x-text="`${activeRecapSummary().totals.energi_kkal} kkal`"></div>
                         <div class="text-[11px] text-slate-400" x-text="`Target: ${activeRecapSummary().akg_evaluation?.targets?.energi_kkal ?? '-'} kkal`"></div>
@@ -109,11 +118,10 @@
                         </div>
                     </div>
 
-                    <!-- Natrium -->
                     <div class="rounded-2xl border border-slate-200/80 p-3.5 bg-slate-50/60">
                         <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                             <span>Natrium</span>
-                            <span :class="Number(activeRecapSummary().akg_evaluation?.percentages?.natrium_mg || 0) >= 80 ? 'text-rose-600' : 'text-[#2536B8]'"
+                            <span :class="Number(activeRecapSummary().akg_evaluation?.percentages?.natrium_mg || 0) >= 80 ? 'text-rose-600' : 'text-[#4C0B8C]'"
                                   x-text="`${activeRecapSummary().akg_evaluation?.percentages?.natrium_mg ?? 0}% AKG`"></span>
                         </div>
                         <div class="mt-1 text-lg font-extrabold"
@@ -127,11 +135,10 @@
                         </div>
                     </div>
 
-                    <!-- Protein -->
                     <div class="rounded-2xl border border-slate-200/80 p-3.5 bg-slate-50/60">
                         <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                             <span>Protein</span>
-                            <span class="text-[#059669]" x-text="`${activeRecapSummary().akg_evaluation?.percentages?.protein_total_g ?? 0}% AKG`"></span>
+                            <span class="text-[#6D28D9]" x-text="`${activeRecapSummary().akg_evaluation?.percentages?.protein_total_g ?? 0}% AKG`"></span>
                         </div>
                         <div class="mt-1 text-lg font-extrabold text-slate-900" x-text="`${activeRecapSummary().totals.protein_total_g} g`"></div>
                         <div class="text-[11px] text-slate-400" x-text="`Target: ${activeRecapSummary().akg_evaluation?.targets?.protein_total_g ?? '-'} g`"></div>
@@ -141,11 +148,10 @@
                         </div>
                     </div>
 
-                    <!-- Kalium -->
                     <div class="rounded-2xl border border-slate-200/80 p-3.5 bg-slate-50/60">
                         <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                             <span>Kalium</span>
-                            <span class="text-[#2536B8]" x-text="`${activeRecapSummary().akg_evaluation?.percentages?.kalium_mg ?? 0}% AKG`"></span>
+                            <span class="text-[#4C0B8C]" x-text="`${activeRecapSummary().akg_evaluation?.percentages?.kalium_mg ?? 0}% AKG`"></span>
                         </div>
                         <div class="mt-1 text-lg font-extrabold text-slate-900" x-text="`${activeRecapSummary().totals.kalium_mg} mg`"></div>
                         <div class="text-[11px] text-slate-400" x-text="`Target: ${activeRecapSummary().akg_evaluation?.targets?.kalium_mg ?? '-'} mg`"></div>
@@ -156,7 +162,6 @@
                     </div>
                 </div>
 
-                <!-- 2. DAFTAR MAKANAN YANG DIKONSUMSI -->
                 <div>
                     <div class="flex items-center justify-between mb-2">
                         <div class="text-xs font-bold text-slate-800 uppercase tracking-wide">Daftar Makanan &amp; Bahan Dikonsumsi</div>
@@ -204,17 +209,58 @@
                     </div>
                 </div>
 
-                <!-- 3. RINCIAN ZAT GIZI MIKRO SOROTAN + % AKG (GAYA MENU COMPOSER) -->
                 <div>
-                    <div class="text-xs font-bold text-[#059669] uppercase tracking-wide mb-2">Rincian Zat Gizi Mikro Utama (% AKG)</div>
+                    <div class="text-xs font-bold text-[#4C0B8C] uppercase tracking-wide mb-2">Proporsi Energi Makronutrien</div>
+                    <div class="border border-slate-200/80 rounded-xl p-4 bg-slate-50/50 space-y-3">
+                        <div class="flex h-3 w-full rounded-full overflow-hidden gap-0.5 bg-slate-200/80">
+                            <div class="bg-amber-500" :style="`width: ${activeRecapSummary().macro_energy_percent?.karbohidrat_pct ?? 0}%`"></div>
+                            <div class="bg-[#059669]" :style="`width: ${activeRecapSummary().macro_energy_percent?.protein_pct ?? 0}%`"></div>
+                            <div class="bg-[#6D28D9]" :style="`width: ${activeRecapSummary().macro_energy_percent?.lemak_pct ?? 0}%`"></div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="bg-white rounded-xl border border-slate-200/80 p-3 flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-slate-500">Karbohidrat</div>
+                                    <div class="text-sm font-extrabold text-amber-600" x-text="`${activeRecapSummary().macro_energy_percent?.karbohidrat_pct ?? 0}%`"></div>
+                                    <div class="text-[11px] text-slate-400" x-text="`${activeRecapSummary().totals.karbohidrat_g} g • 55-65%`"></div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                                      :class="macroBadgeClass(activeRecapSummary().macro_balance?.karbohidrat?.tone)"
+                                      x-text="activeRecapSummary().macro_balance?.karbohidrat?.status || '-'"></span>
+                            </div>
+                            <div class="bg-white rounded-xl border border-slate-200/80 p-3 flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-slate-500">Protein</div>
+                                    <div class="text-sm font-extrabold text-[#059669]" x-text="`${activeRecapSummary().macro_energy_percent?.protein_pct ?? 0}%`"></div>
+                                    <div class="text-[11px] text-slate-400" x-text="`${activeRecapSummary().totals.protein_total_g} g • 10-15%`"></div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                                      :class="macroBadgeClass(activeRecapSummary().macro_balance?.protein?.tone)"
+                                      x-text="activeRecapSummary().macro_balance?.protein?.status || '-'"></span>
+                            </div>
+                            <div class="bg-white rounded-xl border border-slate-200/80 p-3 flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-slate-500">Lemak</div>
+                                    <div class="text-sm font-extrabold text-[#6D28D9]" x-text="`${activeRecapSummary().macro_energy_percent?.lemak_pct ?? 0}%`"></div>
+                                    <div class="text-[11px] text-slate-400" x-text="`${activeRecapSummary().totals.lemak_g} g • 20-30%`"></div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                                      :class="macroBadgeClass(activeRecapSummary().macro_balance?.lemak?.tone)"
+                                      x-text="activeRecapSummary().macro_balance?.lemak?.status || '-'"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="text-xs font-bold text-[#4C0B8C] uppercase tracking-wide mb-2">Rincian Zat Gizi Mikro Utama (% AKG)</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border border-slate-200/80 rounded-xl p-4 bg-slate-50/50">
-                        <!-- Serat -->
                         <div>
                             <div class="flex justify-between text-xs mb-1">
                                 <span class="text-slate-600 font-medium">Serat Pangan</span>
                                 <span class="font-bold text-slate-900">
                                     <span x-text="`${activeRecapSummary().totals.serat_g} g`"></span>
-                                    <span class="text-[#059669] font-semibold" x-text="` (${activeRecapSummary().akg_evaluation?.percentages?.serat_g ?? 0}%)`"></span>
+                                    <span class="text-[#6D28D9] font-semibold" x-text="` (${activeRecapSummary().akg_evaluation?.percentages?.serat_g ?? 0}%)`"></span>
                                 </span>
                             </div>
                             <div class="h-1.5 rounded-full bg-slate-200 overflow-hidden">
@@ -223,13 +269,12 @@
                             </div>
                         </div>
 
-                        <!-- Kalsium -->
                         <div>
                             <div class="flex justify-between text-xs mb-1">
                                 <span class="text-slate-600 font-medium">Kalsium (Ca)</span>
                                 <span class="font-bold text-slate-900">
                                     <span x-text="`${activeRecapSummary().totals.kalsium_mg} mg`"></span>
-                                    <span class="text-[#2536B8] font-semibold" x-text="` (${activeRecapSummary().akg_evaluation?.percentages?.kalsium_mg ?? 0}%)`"></span>
+                                    <span class="text-[#4C0B8C] font-semibold" x-text="` (${activeRecapSummary().akg_evaluation?.percentages?.kalsium_mg ?? 0}%)`"></span>
                                 </span>
                             </div>
                             <div class="h-1.5 rounded-full bg-slate-200 overflow-hidden">
@@ -238,13 +283,12 @@
                             </div>
                         </div>
 
-                        <!-- Zat Besi -->
                         <div>
                             <div class="flex justify-between text-xs mb-1">
                                 <span class="text-slate-600 font-medium">Zat Besi (Fe)</span>
                                 <span class="font-bold text-slate-900">
                                     <span x-text="`${activeRecapSummary().totals.besi_mg} mg`"></span>
-                                    <span class="text-[#059669] font-semibold" x-text="` (${activeRecapSummary().akg_evaluation?.percentages?.besi_mg ?? 0}%)`"></span>
+                                    <span class="text-[#6D28D9] font-semibold" x-text="` (${activeRecapSummary().akg_evaluation?.percentages?.besi_mg ?? 0}%)`"></span>
                                 </span>
                             </div>
                             <div class="h-1.5 rounded-full bg-slate-200 overflow-hidden">
@@ -253,13 +297,12 @@
                             </div>
                         </div>
 
-                        <!-- Vitamin C -->
                         <div>
                             <div class="flex justify-between text-xs mb-1">
                                 <span class="text-slate-600 font-medium">Vitamin C</span>
                                 <span class="font-bold text-slate-900">
                                     <span x-text="`${activeRecapSummary().totals.vit_c_mg} mg`"></span>
-                                    <span class="text-[#2536B8] font-semibold" x-text="` (${activeRecapSummary().akg_evaluation?.percentages?.vit_c_mg ?? 0}%)`"></span>
+                                    <span class="text-[#4C0B8C] font-semibold" x-text="` (${activeRecapSummary().akg_evaluation?.percentages?.vit_c_mg ?? 0}%)`"></span>
                                 </span>
                             </div>
                             <div class="h-1.5 rounded-full bg-slate-200 overflow-hidden">
@@ -270,9 +313,8 @@
                     </div>
                 </div>
 
-                <!-- 4. PENGURAIAN LENGKAP 28 ZAT GIZI (ENERGI, MAKRO, MINERAL, VITAMIN) -->
                 <div>
-                    <div class="text-xs font-bold text-[#059669] uppercase tracking-wide mb-2">Energi &amp; Makronutrien</div>
+                    <div class="text-xs font-bold text-[#4C0B8C] uppercase tracking-wide mb-2">Energi &amp; Makronutrien</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 divide-y divide-slate-100 border border-slate-200/80 rounded-xl px-4 py-1 bg-slate-50/50">
                         <div class="py-2 flex justify-between gap-2">
                             <span class="text-slate-600">Energi</span>
@@ -291,7 +333,7 @@
                             <strong class="text-slate-900" x-text="`${activeRecapSummary().totals.protein_hewani_g} g / ${activeRecapSummary().totals.protein_nabati_g} g`"></strong>
                         </div>
                         <div class="py-2 flex justify-between gap-2">
-                            <span class="text-slate-600">Lemak <span class="text-[#2536B8] font-semibold" x-text="`(${activeRecapSummary().macro_energy_percent?.lemak_pct ?? 0}%)`"></span></span>
+                            <span class="text-slate-600">Lemak <span class="text-[#6D28D9] font-semibold" x-text="`(${activeRecapSummary().macro_energy_percent?.lemak_pct ?? 0}%)`"></span></span>
                             <strong class="text-slate-900" x-text="`${activeRecapSummary().totals.lemak_g} g`"></strong>
                         </div>
                         <div class="py-2 flex justify-between gap-2">
@@ -307,11 +349,11 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div>
-                        <div class="text-xs font-bold text-[#2536B8] uppercase tracking-wide mb-2">Mineral</div>
+                        <div class="text-xs font-bold text-[#6D28D9] uppercase tracking-wide mb-2">Mineral</div>
                         <div class="divide-y divide-slate-100 border border-slate-200/80 rounded-xl px-4 py-1 bg-slate-50/50">
                             <div class="py-2 flex justify-between"><span class="text-slate-600">Natrium (Na)</span><strong class="text-slate-900" x-text="`${activeRecapSummary().totals.natrium_mg} mg`"></strong></div>
                             <div class="py-2 flex justify-between"><span class="text-slate-600">Kalium (K)</span><strong class="text-slate-900" x-text="`${activeRecapSummary().totals.kalium_mg} mg`"></strong></div>
-                            <div class="py-2 flex justify-between"><span class="text-slate-600">Rasio Na : K</span><strong class="text-[#2536B8]" x-text="activeRecapSummary().na_k_ratio ?? '-'"></strong></div>
+                            <div class="py-2 flex justify-between"><span class="text-slate-600">Rasio Na : K</span><strong class="text-[#4C0B8C]" x-text="activeRecapSummary().na_k_ratio ?? '-'"></strong></div>
                             <div class="py-2 flex justify-between"><span class="text-slate-600">Kalsium (Ca)</span><strong class="text-slate-900" x-text="`${activeRecapSummary().totals.kalsium_mg} mg`"></strong></div>
                             <div class="py-2 flex justify-between"><span class="text-slate-600">Fosfor (P)</span><strong class="text-slate-900" x-text="`${activeRecapSummary().totals.fosfor_mg} mg`"></strong></div>
                             <div class="py-2 flex justify-between"><span class="text-slate-600">Magnesium (Mg)</span><strong class="text-slate-900" x-text="`${activeRecapSummary().totals.magnesium_mg} mg`"></strong></div>
@@ -323,7 +365,7 @@
                     </div>
 
                     <div>
-                        <div class="text-xs font-bold text-[#059669] uppercase tracking-wide mb-2">Vitamin &amp; Karoten</div>
+                        <div class="text-xs font-bold text-[#4C0B8C] uppercase tracking-wide mb-2">Vitamin &amp; Karoten</div>
                         <div class="divide-y divide-slate-100 border border-slate-200/80 rounded-xl px-4 py-1 bg-slate-50/50">
                             <div class="py-2 flex justify-between"><span class="text-slate-600">Vitamin A</span><strong class="text-slate-900" x-text="`${activeRecapSummary().totals.vit_a_mcg} mcg`"></strong></div>
                             <div class="py-2 flex justify-between"><span class="text-slate-600">Karoten Total</span><strong class="text-slate-900" x-text="`${activeRecapSummary().totals.karoten_total_mcg ?? 0} mcg`"></strong></div>
@@ -341,14 +383,20 @@
             </div>
         </template>
 
-        <!-- Clean White Footer -->
-        <div class="px-6 py-3.5 bg-white border-t border-slate-100 flex items-center justify-between gap-3 shrink-0">
-            <button type="button"
-                    x-show="!loadingStudentDetail && studentDetail && studentDetail.logs.length > 0"
-                    @click="copyStudentRecapDetail()"
-                    class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold btn-press">
-                Salin Ringkasan
-            </button>
+        <div class="px-6 py-3.5 bg-white border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2">
+                <button type="button"
+                        x-show="!loadingStudentDetail && studentDetail && studentDetail.logs.length > 0"
+                        @click="copyStudentRecapDetail()"
+                        class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold btn-press">
+                    Salin Ringkasan
+                </button>
+                <a x-show="!loadingStudentDetail && studentDetail?.student?.id"
+                   :href="studentDetail?.student?.id ? `/api/dosen/recap/${studentDetail.student.id}/export-xlsx` : '#'"
+                   class="px-3.5 py-2 rounded-xl nutri-solid-blue hover:opacity-90 text-white text-xs font-semibold btn-press">
+                    Ekspor Excel
+                </a>
+            </div>
             <button type="button" @click="showStudentDetailModal = false"
                     class="ml-auto px-4 py-2 uym-blue uym-blue-hover text-white rounded-xl text-xs font-semibold btn-press">
                 Tutup

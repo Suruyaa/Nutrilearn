@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Nutrilearn — Universitas Yatsi Madani</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,10 +32,10 @@
         }
         .font-brand { font-family: 'Sora', 'Plus Jakarta Sans', sans-serif; }
         .font-brand-sub { font-family: 'DM Sans', 'Inter', sans-serif; }
-        .uym-blue { background-color: #059669; }
-        .uym-blue-hover:hover { background-color: #047857; }
-        .uym-text-blue { color: #059669; }
-        .nutri-solid-blue { background-color: #2536B8; }
+        .uym-blue { background-color: #6D28D9; }
+        .uym-blue-hover:hover { background-color: #5B21B6; }
+        .uym-text-blue { color: #6D28D9; }
+        .nutri-solid-blue { background-color: #4C0B8C; }
 
         .sidebar-depth {
             background-color: rgba(255, 255, 255, 0.94);
@@ -42,7 +43,7 @@
             box-shadow: 6px 0 30px -14px rgba(15, 23, 42, 0.09), 1px 0 0 rgba(226, 232, 240, 0.85);
         }
         .user-card-depth {
-            box-shadow: 0 14px 28px -12px rgba(5, 150, 105, 0.5), 0 4px 10px -4px rgba(5, 150, 105, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+            box-shadow: 0 14px 28px -12px rgba(76, 11, 140, 0.45), 0 4px 10px -4px rgba(76, 11, 140, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.28);
             transform-style: preserve-3d;
             will-change: transform;
         }
@@ -56,7 +57,7 @@
             transform: scale(0.98);
         }
         .nav-icon-active {
-            box-shadow: 0 6px 14px -4px rgba(5, 150, 105, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            box-shadow: 0 6px 14px -4px rgba(109, 40, 217, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.25);
         }
         .depth-surface {
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
@@ -111,7 +112,7 @@
             display: inline-block;
             width: 2px;
             height: 1em;
-            background-color: #059669;
+            background-color: #6D28D9;
             margin-left: 2px;
             vertical-align: text-bottom;
             animation: cursorBlink 0.7s infinite;
@@ -129,7 +130,6 @@
 
         @include('partials.sidebar')
 
-        <!-- MAIN WORKSPACE -->
         <div class="flex-1 min-w-0 flex flex-col">
 
             @include('partials.header')
@@ -152,7 +152,6 @@
         </div>
     </div>
 
-    <!-- Sonner-style Smooth Toast -->
     <div x-show="toast.visible"
          x-transition:enter="transition ease-out duration-200"
          x-transition:enter-start="opacity-0 translate-y-3 scale-95"
@@ -162,7 +161,7 @@
          x-transition:leave-end="opacity-0 translate-y-2 scale-95"
          class="fixed bottom-5 right-5 z-50 max-w-sm bg-white text-slate-800 px-4 py-3 rounded-2xl shadow-lg shadow-slate-900/10 border border-slate-200/90 flex items-center gap-3 text-xs font-semibold"
          style="display: none;">
-        <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="toast.type === 'error' ? 'bg-rose-500' : 'bg-[#059669]'"></span>
+        <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="toast.type === 'error' ? 'bg-rose-500' : 'bg-[#6D28D9]'"></span>
         <span x-text="toast.message"></span>
     </div>
 

@@ -7,9 +7,6 @@ use Illuminate\Support\Str;
 
 class UymAuthService
 {
-    /**
-     * Validate that an email belongs to one of the configured UYM campus domains.
-     */
     public function isAllowedCampusEmail(string $email): bool
     {
         $domains = config('nutrilearn.auth.allowed_email_domains', ['uym.ac.id', 'student.uym.ac.id']);
@@ -34,10 +31,7 @@ class UymAuthService
         return false;
     }
 
-    /**
-     * Ready-to-plug JWT claim mapper for future official UYM SSO integration
-     * (validates college_id === 041105 and maps ROLE_MAHASISWA / ROLE_DOSEN).
-     */
+    // Maps official UYM SSO JWT claims (requires matching college_id).
     public function syncFromOfficialSsoClaims(array $claims): ?User
     {
         $expectedCollege = (string) config('nutrilearn.auth.uym_college_id', '041105');

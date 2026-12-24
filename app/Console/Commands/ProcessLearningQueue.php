@@ -37,7 +37,6 @@ class ProcessLearningQueue extends Command
             $payload = $item->payload_json ?? [];
             $components = $payload['components'] ?? [];
 
-            // Quality Gate: every component must have valid TKPI kode_pangan & reasonable gramasi
             $validComponents = [];
             $totalGram = 0.0;
             $errors = [];
@@ -75,7 +74,6 @@ class ProcessLearningQueue extends Command
                 continue;
             }
 
-            // Move temp photo to verified folder if present
             $verifiedImagePath = $item->image_path;
             if ($verifiedImagePath && str_starts_with($verifiedImagePath, 'scans/temp/') && Storage::disk('public')->exists($verifiedImagePath)) {
                 $newPath = str_replace('scans/temp/', 'scans/verified/', $verifiedImagePath);
@@ -86,7 +84,6 @@ class ProcessLearningQueue extends Command
             $visualDesc = $payload['visual_description'] ?? $item->dish_name;
             $embedding = $gemini->embedText($item->dish_name . ' - ' . $visualDesc);
 
-            // Upsert / consensus update in verified_dish_memory (Full Otomatis)
             $existing = VerifiedDishMemory::whereRaw('LOWER(dish_name) = ?', [strtolower($item->dish_name)])->first();
             if ($existing) {
                 $existing->update([

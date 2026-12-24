@@ -8,5 +8,4 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Plan A: Automated Background Learning + Full-Auto Quality Gate + Temp Photo Cleanup
 Schedule::command('nutrilearn:learn')->dailyAt('02:00');

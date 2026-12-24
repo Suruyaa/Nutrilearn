@@ -198,6 +198,41 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/profile/anthropometry:
+    get:
+      tags: [Menu Composer & Log]
+      summary: Ambil profil antropometri dan IMT pengguna
+      responses:
+        '200':
+          description: Data IMT, klasifikasi, berat badan ideal, lingkar pinggang, dan faktor koreksi AKG.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Menu Composer & Log]
+      summary: Simpan profil antropometri dan IMT pengguna
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jenis_kelamin, umur_tahun, berat_badan_kg, tinggi_badan_cm]
+              properties:
+                jenis_kelamin:
+                  type: string
+                  enum: [L, P]
+                  example: L
+                umur_tahun: { type: integer, example: 21 }
+                berat_badan_kg: { type: number, example: 64 }
+                tinggi_badan_cm: { type: number, example: 170 }
+                lingkar_pinggang_cm: { type: number, nullable: true, example: 82 }
+                akg_standard_id: { type: integer, nullable: true, example: 9 }
+      responses:
+        '200':
+          description: Profil antropometri tersimpan beserta hasil analisis IMT dan faktor koreksi AKG.
+        '422':
+          description: Data input tidak valid.
+
   /api/menu/logs:
     get:
       tags: [Menu Composer & Log]
@@ -205,6 +240,16 @@ paths:
       responses:
         '200':
           description: Daftar riwayat log makan milik pengguna yang sedang login.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/menu/logs/export-xlsx:
+    get:
+      tags: [Menu Composer & Log]
+      summary: Ekspor riwayat log makan pribadi ke Excel (.xlsx)
+      responses:
+        '200':
+          description: File Excel (.xlsx) berisi ringkasan responden, rincian per log, dan kamus variabel.
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -336,10 +381,20 @@ paths:
     get:
       tags: [Dosen & Audit]
       summary: Rekap asupan mahasiswa (Dosen & Admin)
-      description: Mengembalikan ringkasan jumlah log, total energi, protein, dan natrium seluruh mahasiswa.
+      description: Mengembalikan ringkasan IMT, jumlah log, total energi, protein, dan natrium seluruh mahasiswa.
       responses:
         '200':
           description: Daftar rekap mahasiswa.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/dosen/recap/export-xlsx:
+    get:
+      tags: [Dosen & Audit]
+      summary: Ekspor rekap seluruh mahasiswa ke Excel (.xlsx)
+      responses:
+        '200':
+          description: File Excel (.xlsx) 3-sheet siap diolah di Excel maupun perangkat lunak statistik.
         '403':
           $ref: '#/components/responses/Forbidden'
 
@@ -347,7 +402,7 @@ paths:
     get:
       tags: [Dosen & Audit]
       summary: Detail makanan & 28 zat gizi mahasiswa (Dosen & Admin)
-      description: Mengembalikan rincian seluruh bahan makanan yang dikonsumsi mahasiswa beserta agregasi lengkap 28 zat gizi, persentase AKG, rasio Na:K, dan penguraian per log makan.
+      description: Mengembalikan rincian seluruh bahan makanan yang dikonsumsi mahasiswa beserta IMT, agregasi lengkap 28 zat gizi, persentase AKG, proporsi makronutrien, rasio Na:K, dan penguraian per log makan.
       parameters:
         - name: studentId
           in: path
@@ -356,6 +411,23 @@ paths:
       responses:
         '200':
           description: Detail lengkap makanan dan 28 zat gizi mahasiswa.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Mahasiswa tidak ditemukan.
+
+  /api/dosen/recap/{studentId}/export-xlsx:
+    get:
+      tags: [Dosen & Audit]
+      summary: Ekspor rekap satu mahasiswa ke Excel (.xlsx)
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: File Excel (.xlsx) khusus untuk mahasiswa terkait.
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
