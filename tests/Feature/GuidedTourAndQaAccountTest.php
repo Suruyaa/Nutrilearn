@@ -10,6 +10,8 @@ class GuidedTourAndQaAccountTest extends TestCase
 {
     public function test_qa_seeder_sets_skip_guided_tour_for_qa_accounts_and_enables_tour_for_tour_account(): void
     {
+        $this->withoutMiddleware(\App\Http\Middleware\EnsureSingleSession::class);
+
         $this->seed(QaTestUserSeeder::class);
         // Jalankan 2x untuk memastikan idempoten.
         $this->seed(QaTestUserSeeder::class);

@@ -533,9 +533,14 @@ class NutrilearnController extends Controller
             ? AkgStandard::find($akgId)
             : AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
 
+        $effectiveAkg = app(AnthropometryService::class)->resolveEffectiveAkg($akg, $user);
+        $baseAkg = $effectiveAkg['base_akg'] ?? $akg;
+        $addAkg = $effectiveAkg['addition_akg'];
+        $akgEffectiveLabel = $effectiveAkg['label'] ?? ($akg ? "{$akg->kategori} ({$akg->kelompok_umur})" : null);
+
         $mentionsAkg = (bool) preg_match('/\b(akg|batas|target|kebutuhan|harian|kalori|energi|natrium|garam|protein|serat|kalium)\b/i', $msg);
         if ($akg && ($mentionsAkg || !empty($tkpiMatches) || !empty($dbmpMatches))) {
-            $citations[] = "AKG Permenkes 2019: {$akg->kategori} ({$akg->kelompok_umur})";
+            $citations[] = "AKG Permenkes 2019: {$akgEffectiveLabel}";
         }
 
         $webResults = [];
@@ -552,12 +557,12 @@ class NutrilearnController extends Controller
             'dbmp_penukar_rendah_natrium_segolongan' => $dbmpSwaps,
             'verified_dish_memory' => $verifiedMemories,
             'indonesian_recipes' => $recipes,
-            'akg_target' => $akg ? [
-                'kelompok' => "{$akg->kategori} ({$akg->kelompok_umur})",
-                'energi_kkal' => $akg->energi_kkal,
-                'protein_g' => $akg->protein_g,
-                'natrium_mg' => $akg->natrium_mg,
-                'kalium_mg' => $akg->kalium_mg,
+            'akg_target' => $baseAkg ? [
+                'kelompok' => $akgEffectiveLabel,
+                'energi_kkal' => round((float) $baseAkg->energi_kkal + (float) ($addAkg?->energi_kkal ?? 0), 1),
+                'protein_g' => round((float) $baseAkg->protein_g + (float) ($addAkg?->protein_g ?? 0), 1),
+                'natrium_mg' => round((float) $baseAkg->natrium_mg + (float) ($addAkg?->natrium_mg ?? 0), 1),
+                'kalium_mg' => round((float) $baseAkg->kalium_mg + (float) ($addAkg?->kalium_mg ?? 0), 1),
             ] : null,
             'web_fallback_ddg' => $webResults,
             'citations' => array_values(array_unique($citations)),

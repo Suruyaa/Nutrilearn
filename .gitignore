@@ -25,3 +25,12 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Local docs & planning notes (excluded from GitHub)
+/docs/
+/implementation_plan.md
+/learning_proposal.md
+/plan_a_low_spec.md
+/plan_auth_roles.md
+/plan_b_high_spec.md
+/walkthrough.md

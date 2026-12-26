@@ -181,7 +181,15 @@
         };
     }
 
-    function computeImtPreview(form, akg) {
+    function resolveAkgCondition(akg) {
+        if (!akg || !akg.kategori) return null;
+        const kat = String(akg.kategori).toLowerCase();
+        if (kat.includes('hamil')) return 'hamil';
+        if (kat.includes('menyusui')) return 'menyusui';
+        return null;
+    }
+
+    function computeImtPreview(form, akg, baseWomanAkg) {
         const umurRaw = form?.umur_tahun;
         const hasUmur = umurRaw !== null && umurRaw !== undefined && String(umurRaw).trim() !== '';
         const umur = Number(umurRaw);
@@ -305,12 +313,17 @@
             metodeKlasifikasi = 'asia_pasifik_dewasa';
         }
 
-        const refBb = akg && Number(akg.berat_badan_kg) > 0 ? Number(akg.berat_badan_kg) : null;
+        const akgCondition = resolveAkgCondition(akg);
+        const isAdditionalAkg = akgCondition !== null;
+        const baseAkg = isAdditionalAkg ? (baseWomanAkg || akg) : akg;
+        const addAkg = (isAdditionalAkg && baseWomanAkg) ? akg : null;
+
+        const refBb = baseAkg && Number(baseAkg.berat_badan_kg) > 0 ? Number(baseAkg.berat_badan_kg) : null;
 
         const lpRaw = String(form?.lingkar_pinggang_cm ?? '').trim();
         const lpVal = lpRaw !== '' && Number(lpRaw) > 0 ? Number(lpRaw) : null;
         const lpLimit = gender === 'P' ? 80 : 90;
-        const obesitasSentral = (!isAnak && lpVal !== null) ? lpVal > lpLimit : null;
+        const obesitasSentral = (!isAnak && akgCondition !== 'hamil' && lpVal !== null) ? lpVal > lpLimit : null;
 
         let bbi = null;
         let bbAdjusted = null;
@@ -331,7 +344,11 @@
             bbi = roundTo(bbiRaw, 2);
             bbAdjusted = roundTo(bbi + 0.25 * (bb - bbi), 2);
 
-            if (imtMentah >= 18.5 && imtMentah < 23.0) {
+            if (akgCondition === 'hamil') {
+                bbDasar = bbi;
+                refLabel = 'Berat Badan Ideal (Pra-Hamil)';
+                koreksiMetode = 'bbi_hamil';
+            } else if (imtMentah >= 18.5 && imtMentah < 23.0) {
                 bbDasar = bb;
                 refLabel = 'Berat Badan Aktual';
                 koreksiMetode = 'berat_badan_aktual';
@@ -351,14 +368,24 @@
             factor = refBb ? roundTo(bbDasar / refBb, 4) : 1.0;
         }
 
-        const baseE = akg ? Number(akg.energi_kkal || 0) : 2650;
-        const baseP = akg ? Number(akg.protein_g || 0) : 65;
-        const baseL = akg ? Number(akg.lemak_total_g || 0) : 75;
-        const baseK = akg ? Number(akg.karbohidrat_g || 0) : 430;
-        const baseNa = akg ? Number(akg.natrium_mg || 0) : 1500;
+        const baseE = baseAkg ? Number(baseAkg.energi_kkal || 0) : 2650;
+        const baseP = baseAkg ? Number(baseAkg.protein_g || 0) : 65;
+        const baseL = baseAkg ? Number(baseAkg.lemak_total_g || 0) : 75;
+        const baseK = baseAkg ? Number(baseAkg.karbohidrat_g || 0) : 430;
+        const baseNa = baseAkg ? Number(baseAkg.natrium_mg || 0) : 1500;
+
+        const addE = addAkg ? Number(addAkg.energi_kkal || 0) : 0;
+        const addP = addAkg ? Number(addAkg.protein_g || 0) : 0;
+        const addL = addAkg ? Number(addAkg.lemak_total_g || 0) : 0;
+        const addK = addAkg ? Number(addAkg.karbohidrat_g || 0) : 0;
+        const addNa = addAkg ? Number(addAkg.natrium_mg || 0) : 0;
 
         let catatanUsia = null;
-        if (isAnak) {
+        if (akgCondition === 'hamil') {
+            catatanUsia = 'Profil Hamil aktif: kebutuhan dihitung dari AKG dasar Perempuan ditambah kebutuhan kehamilan (Permenkes 28/2019). Lingkar pinggang dan target defisit kalori tidak digunakan selama kehamilan.';
+        } else if (akgCondition === 'menyusui') {
+            catatanUsia = 'Profil Menyusui aktif: kebutuhan dihitung dari AKG dasar Perempuan ditambah kebutuhan laktasi (Permenkes 28/2019). Defisit kalori ketat tidak disarankan agar produksi ASI terjaga.';
+        } else if (isAnak) {
             catatanUsia = umur < 5
                 ? 'Anak di bawah 5 tahun dinilai dengan BB/U, PB/U atau TB/U, dan BB/PB atau BB/TB.'
                 : 'Status gizi anak memakai IMT/U sesuai umur dan jenis kelamin.';
@@ -366,13 +393,17 @@
             catatanUsia = 'Usia 65 tahun ke atas: IMT normal bisa sedikit lebih tinggi. Target penurunan BB perlu hati-hati.';
         }
 
-        const estimasiEnergiAkg = akg && Number(akg.energi_kkal || 0) > 0
-            ? roundTo(Number(akg.energi_kkal || 0) * factor, 1)
+        const estimasiEnergiAkg = baseAkg && Number(baseAkg.energi_kkal || 0) > 0
+            ? roundTo((Number(baseAkg.energi_kkal || 0) * factor) + addE, 1)
             : null;
 
         let indikasiTerapi = false;
         let alasanTerapi = '';
-        if (isAnak) {
+        if (akgCondition === 'hamil') {
+            alasanTerapi = 'Target penurunan berat badan tidak berlaku selama kehamilan. Fokus pada pemenuhan gizi ibu dan janin.';
+        } else if (akgCondition === 'menyusui') {
+            alasanTerapi = 'Selama menyusui, target defisit kalori tidak direkomendasikan tanpa pengawasan tenaga kesehatan agar produksi ASI tetap terjaga.';
+        } else if (isAnak) {
             alasanTerapi = ['Gizi Lebih', 'Obesitas'].includes(kategori)
                 ? 'Perlu pendampingan tenaga kesehatan. Target defisit kalori dewasa tidak dipakai pada anak.'
                 : 'Fokus pada pemantauan tumbuh kembang anak.';
@@ -393,8 +424,8 @@
             : null;
 
         let ruleOfThumb = null;
-        if (!isAnak && imtMentah >= 25.0) {
-            const useAdjusted = imtMentah > 30.0;
+        if (!isAnak && !isAdditionalAkg && imtMentah >= 25.0) {
+            const useAdjusted = imtMentah >= 30.0;
             const dasarBb = useAdjusted ? bbAdjusted : bbi;
             if (dasarBb !== null) {
                 ruleOfThumb = {
@@ -405,6 +436,11 @@
                 };
             }
         }
+
+        const condTitle = akgCondition === 'hamil' ? 'Hamil' : (akgCondition === 'menyusui' ? 'Menyusui' : null);
+        const akgLabel = isAdditionalAkg && baseWomanAkg
+            ? `${baseWomanAkg.kategori} (${baseWomanAkg.kelompok_umur}) + ${condTitle} (${akg.kelompok_umur})`
+            : (akg ? `${akg.kategori} (${akg.kelompok_umur})` : '-');
 
         return {
             valid: true,
@@ -418,6 +454,7 @@
             umurBulan: effectiveUmurBulan,
             kelompokUmur,
             kelompokUmurLabel,
+            akgCondition,
             metodeKlasifikasi,
             klasifikasiBerlaku,
             klasifikasiDewasaBerlaku,
@@ -432,7 +469,7 @@
             koreksiMetode,
             lp: lpVal,
             obesitasSentral,
-            akgLabel: akg ? `${akg.kategori} (${akg.kelompok_umur})` : '-',
+            akgLabel,
             estimasiEnergiAkg,
             indikasiTerapi,
             alasanTerapi,
@@ -440,18 +477,19 @@
             ruleOfThumb,
             targetTurunKg: { min: roundTo(bb * 0.05, 2), max: roundTo(bb * 0.10, 2) },
             base: {
-                energi: baseE,
-                protein: baseP,
-                lemak: baseL,
-                karbo: baseK,
-                natrium: baseNa,
+                energi: roundTo(baseE + addE, 1),
+                protein: roundTo(baseP + addP, 1),
+                lemak: roundTo(baseL + addL, 1),
+                karbo: roundTo(baseK + addK, 1),
+                natrium: roundTo(baseNa + addNa, 1),
             },
             targets: {
-                energi: roundTo(baseE * factor, 1),
-                protein: roundTo(baseP * factor, 1),
-                lemak: roundTo(baseL * factor, 1),
-                karbo: roundTo(baseK * factor, 1),
-                natrium: roundTo(Math.min(baseNa, baseNa * factor), 1),
+                energi: roundTo((baseE * factor) + addE, 1),
+                protein: roundTo((baseP * factor) + addP, 1),
+                lemak: roundTo((baseL * factor) + addL, 1),
+                karbo: roundTo((baseK * factor) + addK, 1),
+                // Natrium mengikuti batas AKG standar kelompok umur (tidak dikalikan faktor BB).
+                natrium: roundTo(baseNa + addNa, 1),
             },
         };
     }

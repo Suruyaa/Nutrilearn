@@ -1,13 +1,46 @@
-/* Custom Nutrilearn UYM Theme for Driver.js */
+/* Custom Nutrilearn UYM Theme & Smooth 60fps Motion for Driver.js */
+
+/* Nonaktifkan backdrop-filter berat saat overlay SVG bergerak agar 60fps tanpa stutter */
+body.driver-active .sidebar-depth {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: #ffffff !important;
+}
+
+.driver-overlay {
+    transform: translateZ(0);
+    will-change: opacity;
+}
+
+@keyframes nutrilearnPopoverIn {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0) scale(0.98);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+.driver-fade .driver-overlay {
+    animation: animate-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.driver-fade .driver-popover.nutrilearn-driver-popover {
+    animation: nutrilearnPopoverIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .driver-popover.nutrilearn-driver-popover {
     background-color: #ffffff;
     color: #0f172a;
     border: 1px solid #ede9fe;
     border-radius: 1rem;
     padding: 1.15rem 1.25rem;
-    box-shadow: 0 24px 48px -14px rgba(76, 11, 140, 0.28), 0 8px 18px -8px rgba(15, 23, 42, 0.14);
+    box-shadow: 0 20px 42px -14px rgba(76, 11, 140, 0.24), 0 6px 16px -6px rgba(15, 23, 42, 0.12);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     max-width: 340px;
+    will-change: transform, opacity;
 }
 
 .driver-popover.nutrilearn-driver-popover .driver-popover-title {

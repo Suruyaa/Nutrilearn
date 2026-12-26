@@ -48,6 +48,8 @@
                 toast: { visible: false, message: '', type: 'success', timer: null },
                 akgList: [],
                 selectedAkgId: initialAkgId,
+                akgDropdownOpen: false,
+                akgHighlightIndex: 0,
                 menuStep: 'imt',
                 imtConfirmedThisSession: false,
                 anthropometry: initialAnthropometry || { has_profile: false, correction_factor: 1.0 },
@@ -228,10 +230,10 @@
                         natrium: t ? Number(t.natrium_mg || 0) : 0,
                         protein: t ? Number(t.protein_total_g || 0) : 0,
                         kalium: t ? Number(t.kalium_mg || 0) : 0,
-                        tEnergi: evalTargets ? Number(evalTargets.energi_kkal || 0) : (akg ? Number(akg.energi_kkal || 0) * factor : 0),
-                        tNatrium: evalTargets ? Number(evalTargets.natrium_mg || 0) : Math.min(baseNa, baseNa * factor),
-                        tProtein: evalTargets ? Number(evalTargets.protein_total_g || 0) : (akg ? Number(akg.protein_g || 0) * factor : 0),
-                        tKalium: evalTargets ? Number(evalTargets.kalium_mg || 0) : (akg ? Number(akg.kalium_mg || 0) * factor : 0),
+                        tEnergi: evalTargets ? Number(evalTargets.energi_kkal || 0) : this.effectiveAkgTargets().energi,
+                        tNatrium: evalTargets ? Number(evalTargets.natrium_mg || 0) : this.effectiveAkgTargets().natrium,
+                        tProtein: evalTargets ? Number(evalTargets.protein_total_g || 0) : this.effectiveAkgTargets().protein,
+                        tKalium: evalTargets ? Number(evalTargets.kalium_mg || 0) : this.effectiveAkgTargets().kalium,
                         pEnergi: p ? Number(p.energi_kkal || 0) : 0,
                         pNatrium: p ? Number(p.natrium_mg || 0) : 0,
                         pProtein: p ? Number(p.protein_total_g || 0) : 0,
@@ -401,6 +403,120 @@
                     return this.akgList.find(a => Number(a.id) === Number(this.selectedAkgId)) || null;
                 },
 
+                akgConditionOf(akg) {
+                    const kat = String(akg?.kategori || '').toLowerCase();
+                    if (kat.includes('hamil')) return 'hamil';
+                    if (kat.includes('menyusui')) return 'menyusui';
+                    return null;
+                },
+
+                resolveBaseWomanAkg() {
+                    const raw = this.antroForm.umur_tahun;
+                    const umur = (raw !== '' && raw !== null && raw !== undefined && !Number.isNaN(Number(raw)))
+                        ? Number(raw)
+                        : 25;
+                    let group = '19 - 29 tahun';
+                    if (umur >= 10 && umur <= 12) group = '10 - 12 tahun';
+                    else if (umur >= 13 && umur <= 15) group = '13 - 15 tahun';
+                    else if (umur >= 16 && umur <= 18) group = '16 - 18 tahun';
+                    else if (umur >= 19 && umur <= 29) group = '19 - 29 tahun';
+                    else if (umur >= 30 && umur <= 49) group = '30 - 49 tahun';
+                    else if (umur >= 50 && umur <= 64) group = '50 - 64 tahun';
+                    else if (umur >= 65 && umur <= 80) group = '65 - 80 tahun';
+                    else if (umur > 80) group = '80+ tahun';
+
+                    return this.akgList.find(a => a.kategori === 'Perempuan' && a.kelompok_umur === group)
+                        || this.akgList.find(a => a.kategori === 'Perempuan' && a.kelompok_umur === '19 - 29 tahun')
+                        || null;
+                },
+
+                formatAkgOptionLabel(a) {
+                    const cond = this.akgConditionOf(a);
+                    if (cond === 'hamil' || cond === 'menyusui') {
+                        const title = cond === 'hamil' ? 'Hamil' : 'Menyusui';
+                        const base = this.resolveBaseWomanAkg();
+                        const addE = Math.round(Number(a.energi_kkal || 0));
+                        const totalE = base ? Math.round(Number(base.energi_kkal || 0) + addE) : addE;
+                        return base
+                            ? `${title} (${a.kelompok_umur}) — ${totalE} kkal (+${addE})`
+                            : `${title} (${a.kelompok_umur}) (+${addE} kkal)`;
+                    }
+                    return `${a.kategori} (${a.kelompok_umur}) - ${Math.round(Number(a.energi_kkal || 0))} kkal`;
+                },
+
+                effectiveAkgLabel() {
+                    const akg = this.selectedAkg();
+                    if (!akg) return '-';
+                    const cond = this.akgConditionOf(akg);
+                    if (cond) {
+                        const base = this.resolveBaseWomanAkg();
+                        const title = cond === 'hamil' ? 'Hamil' : 'Menyusui';
+                        return base
+                            ? `${base.kategori} (${base.kelompok_umur}) + ${title} (${akg.kelompok_umur})`
+                            : `${title} (${akg.kelompok_umur})`;
+                    }
+                    return `${akg.kategori} • ${akg.kelompok_umur}`;
+                },
+
+                effectiveAkgTargets() {
+                    const akg = this.selectedAkg();
+                    if (!akg) {
+                        return { energi: 0, protein: 0, serat: 0, natrium: 0, kalium: 0, kalsium: 0, besi: 0, vitC: 0 };
+                    }
+                    const cond = this.akgConditionOf(akg);
+                    const base = cond ? (this.resolveBaseWomanAkg() || akg) : akg;
+                    const add = (cond && base !== akg) ? akg : null;
+                    const factor = Number(this.anthropometry?.correction_factor || 1.0);
+                    return {
+                        energi: Math.round((Number(base.energi_kkal || 0) * factor) + Number(add?.energi_kkal || 0)),
+                        protein: Math.round(((Number(base.protein_g || 0) * factor) + Number(add?.protein_g || 0)) * 10) / 10,
+                        serat: Math.round(((Number(base.serat_g || 0) * factor) + Number(add?.serat_g || 0)) * 10) / 10,
+                        natrium: Math.round(Number(base.natrium_mg || 0) + Number(add?.natrium_mg || 0)),
+                        kalium: Math.round(Number(base.kalium_mg || 0) + Number(add?.kalium_mg || 0)),
+                        kalsium: Math.round(Number(base.kalsium_mg || 0) + Number(add?.kalsium_mg || 0)),
+                        besi: Math.round((Number(base.besi_mg || 0) + Number(add?.besi_mg || 0)) * 10) / 10,
+                        vitC: Math.round((Number(base.vit_c_mg || 0) + Number(add?.vit_c_mg || 0)) * 10) / 10,
+                    };
+                },
+
+                toggleAkgDropdown() {
+                    this.akgDropdownOpen = !this.akgDropdownOpen;
+                    if (!this.akgDropdownOpen) return;
+                    const index = this.akgList.findIndex(a => Number(a.id) === Number(this.selectedAkgId));
+                    this.akgHighlightIndex = index >= 0 ? index : 0;
+                    this.scrollAkgHighlightIntoView();
+                },
+
+                moveAkgHighlight(step) {
+                    if (!this.akgDropdownOpen) {
+                        this.toggleAkgDropdown();
+                        return;
+                    }
+                    const total = this.akgList.length;
+                    if (total === 0) return;
+                    this.akgHighlightIndex = (this.akgHighlightIndex + step + total) % total;
+                    this.scrollAkgHighlightIntoView();
+                },
+
+                scrollAkgHighlightIntoView() {
+                    this.$nextTick(() => {
+                        const option = this.$refs.akgList?.querySelector(`[data-akg-index="${this.akgHighlightIndex}"]`);
+                        option?.scrollIntoView({ block: 'nearest' });
+                    });
+                },
+
+                chooseAkgHighlighted() {
+                    const item = this.akgList[this.akgHighlightIndex];
+                    if (item) this.selectAkg(item);
+                },
+
+                selectAkg(item) {
+                    this.akgDropdownOpen = false;
+                    if (!item || Number(item.id) === Number(this.selectedAkgId)) return;
+                    this.selectedAkgId = item.id;
+                    this.saveAkgAndRecalculate();
+                },
+
                 imtBadgeClass(tone) {
                     const map = {
                         sky: 'bg-sky-100 text-sky-800',
@@ -423,12 +539,23 @@
                     return map[tone] || 'bg-slate-400';
                 },
 
+                natriumTone(percent) {
+                    const value = Number(percent || 0);
+                    if (value >= 100) return { key: 'over', color: '#EF4444', text: '#DC2626', label: 'Melebihi Batas' };
+                    if (value >= 75) return { key: 'near', color: '#F59E0B', text: '#B45309', label: 'Mendekati Batas' };
+                    return { key: 'safe', color: '#64748B', text: '#64748B', label: 'Aman' };
+                },
+
+                natriumState() {
+                    return this.natriumTone(this.anim?.pNatrium ?? 0);
+                },
+
                 macroBadgeClass(tone) {
                     const map = {
-                        sky: 'bg-sky-100 text-sky-800',
-                        emerald: 'bg-emerald-100 text-emerald-800',
-                        amber: 'bg-amber-100 text-amber-800',
-                        rose: 'bg-rose-100 text-rose-800',
+                        sky: 'bg-[#EFF6FF] text-[#2563EB]',
+                        emerald: 'bg-[#ECFDF5] text-[#059669]',
+                        amber: 'bg-[#FEF2F2] text-[#DC2626]',
+                        rose: 'bg-[#FEF2F2] text-[#DC2626]',
                     };
                     return map[tone] || 'bg-slate-100 text-slate-600';
                 },
@@ -449,6 +576,7 @@
                 },
 
                 showWaistField() {
+                    if (this.akgConditionOf(this.selectedAkg()) === 'hamil') return false;
                     const raw = this.antroForm.umur_tahun;
                     if (raw === '' || raw === null || raw === undefined) return true;
                     const umur = Number(raw);
@@ -508,6 +636,13 @@
                 },
 
                 syncAkgFromDemographics() {
+                    // Jangan menimpa pilihan Hamil/Menyusui bila user masih memilih Perempuan dewasa.
+                    const currentAkg = this.selectedAkg();
+                    if (this.antroForm.jenis_kelamin === 'P' && this.akgConditionOf(currentAkg) !== null) {
+                        const rawU = Number(this.antroForm.umur_tahun);
+                        if (!Number.isNaN(rawU) && rawU >= 13) return;
+                    }
+
                     const yearRaw = this.antroForm.umur_tahun;
                     const hasYear = yearRaw !== null && yearRaw !== undefined && String(yearRaw).trim() !== '';
                     if (!hasYear || this.akgList.length === 0) return;
@@ -528,7 +663,7 @@
                             group = '0 - 5 bulan';
                         } else if (bulan <= 11) {
                             group = '6 - 11 bulan';
-                        } else if (bulan <= 35) {
+                        } else if (bulan <= 47) {
                             group = '1 - 3 tahun';
                         } else {
                             group = '4 - 6 tahun';
@@ -568,7 +703,7 @@
                         berat_badan_kg: this.antroForm.berat_badan_kg,
                         tinggi_badan_cm: this.antroForm.tinggi_badan_cm,
                         lingkar_pinggang_cm: this.antroForm.lingkar_pinggang_cm,
-                    }, this.selectedAkg());
+                    }, this.selectedAkg(), this.resolveBaseWomanAkg());
                 },
 
                 async saveAnthropometryAndContinue() {
@@ -641,6 +776,10 @@
                 },
 
                 async saveAkgAndRecalculate() {
+                    // Jika memilih profil Hamil / Menyusui, otomatis sinkronkan jenis kelamin ke Perempuan.
+                    if (this.akgConditionOf(this.selectedAkg()) !== null) {
+                        this.antroForm.jenis_kelamin = 'P';
+                    }
                     this.syncAnimatedMetrics();
                     this.syncImtAnimatedMetrics();
                     if (this.selectedAkgId) {

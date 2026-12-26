@@ -105,15 +105,25 @@ class NutritionCalculatorService
         $akg ??= AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
 
         $antro = $this->anthropometry->evaluate($user, $akg);
-        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro) : null;
+        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro, $user) : null;
 
         if ($akgEval) {
-            if (($akgEval['percentages']['natrium_mg'] ?? 0) >= 80) {
-                $naTarget = $akgEval['targets']['natrium_mg'];
-                $warnings[] = "Asupan Natrium sudah mencapai {$akgEval['percentages']['natrium_mg']}% dari batas AKG harian ({$naTarget} mg). Perhatikan risiko hipertensi.";
+            $naTotal = $totals['natrium_mg'] ?? 0.0;
+            $naTarget = (float) ($akgEval['targets']['natrium_mg'] ?? 0.0);
+            $naPct = (float) ($akgEval['percentages']['natrium_mg'] ?? 0.0);
+
+            if ($naTotal > 2000.0) {
+                $warnings[] = "Asupan Natrium ({$naTotal} mg) melebihi batas aman maksimal harian WHO/Kemenkes (2.000 mg/hari atau ±1 sdt garam). Risiko hipertensi meningkat.";
+            } elseif ($naTarget > 0 && $naPct > 100.0) {
+                $warnings[] = "Asupan Natrium ({$naTotal} mg) sudah melebihi AKG harian ({$naTarget} mg; {$naPct}%). Batasi makanan tinggi garam.";
+            } elseif ($naTarget > 0 && $naPct >= 80.0) {
+                $warnings[] = "Asupan Natrium sudah mencapai {$naPct}% dari AKG harian ({$naTarget} mg). Perhatikan risiko hipertensi.";
             }
-            if ($naKRatio !== null && $naKRatio > 1.0) {
+
+            if ($naTotal >= 300.0 && $naKRatio !== null && $naKRatio > 1.0) {
                 $warnings[] = "Rasio Natrium:Kalium tinggi ({$naKRatio}). Disarankan menambah sumber kalium (sayur/buah).";
+            } elseif ($naTotal >= 800.0 && ($totals['kalium_mg'] ?? 0.0) <= 0.0) {
+                $warnings[] = "Asupan Natrium tinggi ({$naTotal} mg) tanpa diimbangi asupan Kalium. Disarankan menambah sayur atau buah.";
             }
         }
 
@@ -177,7 +187,7 @@ class NutritionCalculatorService
         }
         $akg ??= AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
         $antro = $this->anthropometry->evaluate($user, $akg);
-        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro) : null;
+        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro, $user) : null;
 
         $macroEnergyPercent = $this->computeMacroEnergyPercent($totals);
         $macroBalance = $this->anthropometry->evaluateMacroDistribution($macroEnergyPercent);
@@ -192,45 +202,66 @@ class NutritionCalculatorService
         ];
     }
 
-    private function buildAkgEvaluation(array $totals, AkgStandard $akg, array $antro): array
+    private function buildAkgEvaluation(array $totals, AkgStandard $akg, array $antro, ?User $user = null): array
     {
         $correctionFactor = (float) ($antro['correction_factor'] ?? 1.0);
-        $baseTargets = [
-            'energi_kkal' => (float) $akg->energi_kkal,
-            'protein_total_g' => (float) $akg->protein_g,
-            'lemak_g' => (float) $akg->lemak_total_g,
-            'karbohidrat_g' => (float) $akg->karbohidrat_g,
-            'serat_g' => (float) $akg->serat_g,
-            'natrium_mg' => (float) $akg->natrium_mg,
-            'kalium_mg' => (float) $akg->kalium_mg,
-            'kalsium_mg' => (float) $akg->kalsium_mg,
-            'besi_mg' => (float) $akg->besi_mg,
-            'vit_c_mg' => (float) $akg->vit_c_mg,
+        $effective = $this->anthropometry->resolveEffectiveAkg($akg, $user);
+        $baseAkg = $effective['base_akg'] ?? $akg;
+        $addAkg = $effective['addition_akg'];
+
+        $colMap = [
+            'energi_kkal' => 'energi_kkal',
+            'protein_total_g' => 'protein_g',
+            'lemak_g' => 'lemak_total_g',
+            'karbohidrat_g' => 'karbohidrat_g',
+            'serat_g' => 'serat_g',
+            'natrium_mg' => 'natrium_mg',
+            'kalium_mg' => 'kalium_mg',
+            'kalsium_mg' => 'kalsium_mg',
+            'besi_mg' => 'besi_mg',
+            'vit_c_mg' => 'vit_c_mg',
         ];
 
+        // Hanya energi, makronutrien, dan serat yang dikoreksi terhadap rasio BB;
+        // vitamin & mineral (termasuk Natrium) tetap mengikuti AKG umur/gender (+ tambahan hamil/menyusui).
+        $weightScaledKeys = ['energi_kkal', 'protein_total_g', 'lemak_g', 'karbohidrat_g', 'serat_g'];
+
+        $baseTargets = [];
+        $additionTargets = [];
         $adjustedTargets = [];
         $percentages = [];
         $adequacy = [];
 
-        foreach ($baseTargets as $key => $base) {
-            // Keep sodium capped at the AKG safety ceiling even when correction_factor > 1.
-            $target = $key === 'natrium_mg'
-                ? round(min($base, $base * $correctionFactor), 1)
-                : round($base * $correctionFactor, 1);
+        foreach ($colMap as $key => $col) {
+            $base = (float) ($baseAkg->{$col} ?? 0.0);
+            $add = $addAkg ? (float) ($addAkg->{$col} ?? 0.0) : 0.0;
+            $baseTargets[$key] = round($base + $add, 1);
+            $additionTargets[$key] = round($add, 1);
+
+            $scaledBase = in_array($key, $weightScaledKeys, true)
+                ? ($base * $correctionFactor)
+                : $base;
+            $target = round($scaledBase + $add, 1);
 
             $adjustedTargets[$key] = $target;
             $pct = $target > 0 ? round((($totals[$key] ?? 0.0) / $target) * 100, 1) : null;
             $percentages[$key] = $pct;
-            $adequacy[$key] = $this->anthropometry->classifyAdequacy($pct);
+            $adequacy[$key] = $key === 'natrium_mg'
+                ? $this->anthropometry->classifySodiumAdequacy($pct)
+                : $this->anthropometry->classifyAdequacy($pct);
         }
 
         return [
             'id' => $akg->id,
-            'label' => "{$akg->kategori} ({$akg->kelompok_umur})",
+            'label' => $effective['label'] ?? "{$akg->kategori} ({$akg->kelompok_umur})",
+            'condition' => $effective['condition'],
             'metode' => 'estimasi_akg_terkoreksi_bb',
-            'catatan' => 'Target zat gizi ini adalah estimasi kebutuhan AKG terkoreksi BB, bukan target defisit penurunan berat badan.',
+            'catatan' => $effective['is_additional']
+                ? 'Target dihitung dari AKG dasar Perempuan terkoreksi BB (untuk energi & makro) ditambah kebutuhan tambahan ' . ($effective['condition'] === 'hamil' ? 'kehamilan' : 'menyusui') . ' (Permenkes 28/2019).'
+                : 'Target zat gizi ini adalah estimasi kebutuhan AKG terkoreksi BB (energi & makronutrien; vitamin & mineral mengikuti AKG standar), bukan target defisit penurunan berat badan.',
             'correction_factor' => $correctionFactor,
             'base_targets' => $baseTargets,
+            'addition_targets' => $additionTargets,
             'targets' => $adjustedTargets,
             'percentages' => $percentages,
             'adequacy_categories' => $adequacy,
@@ -255,8 +286,64 @@ class NutritionCalculatorService
 
     private function findDbmpMatch(string $foodName): ?DbmpExchange
     {
-        $firstWord = explode(',', trim($foodName))[0];
-        return DbmpExchange::where('bahan_makanan', 'LIKE', "%{$firstWord}%")->first();
+        $lower = mb_strtolower(trim($foodName));
+        if ($lower === '') {
+            return null;
+        }
+
+        $tokens = array_values(array_unique(array_filter(
+            preg_split('/[^\p{L}\p{N}]+/u', $lower, -1, PREG_SPLIT_NO_EMPTY) ?: [],
+            fn (string $t) => mb_strlen($t) >= 3 && !in_array($t, ['segar', 'mentah', 'masakan', 'rebus', 'goreng', 'bakar', 'tumis', 'kukus', 'panggang', 'bagian', 'dengan', 'tanpa'], true)
+        )));
+
+        if (empty($tokens)) {
+            $firstWord = trim(explode(',', $lower)[0]);
+            return $firstWord !== '' ? DbmpExchange::whereRaw('LOWER(bahan_makanan) = ?', [$firstWord])->first() : null;
+        }
+
+        // Ambil kandidat DBMP yang memuat minimal satu token utama, lalu skor berdasarkan kecocokan kata utuh.
+        $candidates = DbmpExchange::where(function ($q) use ($tokens) {
+            foreach (array_slice($tokens, 0, 4) as $tok) {
+                $q->orWhereRaw('LOWER(bahan_makanan) LIKE ?', ['%' . $tok . '%']);
+            }
+        })->get();
+
+        $best = null;
+        $bestScore = 0;
+        $foodSet = array_flip($tokens);
+
+        foreach ($candidates as $cand) {
+            $candLower = mb_strtolower(trim((string) $cand->bahan_makanan));
+            $candTokens = array_values(array_unique(array_filter(
+                preg_split('/[^\p{L}\p{N}]+/u', $candLower, -1, PREG_SPLIT_NO_EMPTY) ?: [],
+                fn (string $t) => mb_strlen($t) >= 3 && !in_array($t, ['segar', 'dengan', 'tanpa'], true)
+            )));
+
+            if (empty($candTokens)) {
+                continue;
+            }
+
+            // Semua kata spesifik pada nama DBMP (mis. "hati" pada "Hati ayam", "asin" pada "Ikan asin")
+            // wajib muncul pada nama pangan TKPI agar tidak memicu false positive peringatan klinis.
+            $matched = 0;
+            foreach ($candTokens as $ct) {
+                if (isset($foodSet[$ct])) {
+                    $matched++;
+                }
+            }
+
+            if ($matched !== count($candTokens)) {
+                continue;
+            }
+
+            $score = ($matched * 10) + ($candLower === trim(explode(',', $lower)[0]) ? 5 : 0);
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $best = $cand;
+            }
+        }
+
+        return $best;
     }
 
     public function suggestSwaps(DbmpExchange $source, int $limit = 3): array

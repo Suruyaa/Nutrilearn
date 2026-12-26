@@ -11,12 +11,12 @@
                                     <div class="text-[11px] text-slate-500 truncate tabular-nums"
                                          x-text="anim.tEnergi > 0 ? `/ ${Math.round(anim.tEnergi)} kkal (${anim.pEnergi.toFixed(1)}%)` : 'kkal'"></div>
                                 </div>
-                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0">
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#0284C7] text-white flex items-center justify-center shrink-0">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                                 </div>
                             </div>
                             <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                                <div class="h-full bg-sky-500 rounded-full" :style="`width: ${Math.min(100, anim.pEnergi)}%`"></div>
+                                <div class="h-full bg-[#0284C7] rounded-full" :style="`width: ${Math.min(100, anim.pEnergi)}%`"></div>
                             </div>
                         </div>
 
@@ -26,15 +26,24 @@
                                     <div class="text-xs text-slate-500 font-medium">Natrium (Na)</div>
                                     <div class="text-lg sm:text-xl font-bold text-slate-900 mt-1 truncate tabular-nums" x-text="Math.round(anim.natrium)"></div>
                                     <div class="text-[11px] font-medium truncate tabular-nums"
-                                         :class="anim.pNatrium >= 80 ? 'text-rose-600' : 'text-slate-500'"
+                                         :style="`color: ${natriumState().text}`"
+                                         :title="natriumState().label"
                                          x-text="anim.tNatrium > 0 ? `/ ${Math.round(anim.tNatrium)} mg (${anim.pNatrium.toFixed(1)}%)` : 'mg'"></div>
                                 </div>
-                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-white flex items-center justify-center shrink-0 transition-colors duration-200"
+                                     :style="`background-color: ${natriumState().color}`"
+                                     :title="natriumState().label">
+                                    <svg x-show="natriumState().key === 'safe'" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
+                                    </svg>
+                                    <svg x-show="natriumState().key !== 'safe'" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.007M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                                    </svg>
                                 </div>
                             </div>
                             <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                                <div class="h-full bg-rose-500 rounded-full" :style="`width: ${Math.min(100, anim.pNatrium)}%`"></div>
+                                <div class="h-full rounded-full transition-colors duration-200"
+                                     :style="`width: ${Math.min(100, anim.pNatrium)}%; background-color: ${natriumState().color}`"></div>
                             </div>
                         </div>
 
@@ -46,12 +55,12 @@
                                     <div class="text-[11px] text-slate-500 truncate tabular-nums"
                                          x-text="anim.tProtein > 0 ? `/ ${Math.round(anim.tProtein)} g (${anim.pProtein.toFixed(1)}%)` : 'Makronutrien'"></div>
                                 </div>
-                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#10B981] text-white flex items-center justify-center shrink-0">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                 </div>
                             </div>
                             <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                                <div class="h-full bg-emerald-500 rounded-full" :style="`width: ${Math.min(100, anim.pProtein)}%`"></div>
+                                <div class="h-full bg-[#10B981] rounded-full" :style="`width: ${Math.min(100, anim.pProtein)}%`"></div>
                             </div>
                         </div>
 
@@ -63,12 +72,12 @@
                                     <div class="text-[11px] text-amber-700 font-medium truncate tabular-nums"
                                          x-text="calcResult ? `Na:K ${calcResult.na_k_ratio ?? '-'} • ${anim.pKalium.toFixed(1)}% AKG` : (anim.tKalium > 0 ? `/ ${Math.round(anim.tKalium)} mg AKG` : 'mg')"></div>
                                 </div>
-                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400 text-white flex items-center justify-center shrink-0">
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#F59E0B] text-white flex items-center justify-center shrink-0">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
                                 </div>
                             </div>
                             <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                                <div class="h-full bg-amber-400 rounded-full" :style="`width: ${Math.min(100, anim.pKalium)}%`"></div>
+                                <div class="h-full bg-[#F59E0B] rounded-full" :style="`width: ${Math.min(100, anim.pKalium)}%`"></div>
                             </div>
                         </div>
                     </div>
@@ -154,21 +163,21 @@
 
                                     <div>
                                         <div class="flex h-3 w-full rounded-full overflow-hidden gap-0.5 bg-slate-100">
-                                            <div class="bg-amber-500 transition-all duration-300" :style="`width: ${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></div>
-                                            <div class="bg-[#059669] transition-all duration-300" :style="`width: ${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></div>
-                                            <div class="bg-[#6D28D9] transition-all duration-300" :style="`width: ${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></div>
+                                            <div class="bg-[#F97316] transition-all duration-300" :style="`width: ${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></div>
+                                            <div class="bg-[#10B981] transition-all duration-300" :style="`width: ${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></div>
+                                            <div class="bg-[#EAB308] transition-all duration-300" :style="`width: ${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></div>
                                         </div>
-                                        <div class="flex flex-wrap gap-3 text-[11px] text-slate-600 mt-2 font-medium tabular-nums">
-                                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span><span x-text="`Karbo ${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></span></span>
-                                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#059669]"></span><span x-text="`Protein ${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></span></span>
-                                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#6D28D9]"></span><span x-text="`Lemak ${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></span></span>
+                                        <div class="flex flex-wrap gap-3 text-[11px] text-[#1E293B] mt-2 font-medium tabular-nums">
+                                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#F97316]"></span><span x-text="`Karbo ${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></span></span>
+                                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#10B981]"></span><span x-text="`Protein ${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></span></span>
+                                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#EAB308]"></span><span x-text="`Lemak ${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></span></span>
                                         </div>
                                     </div>
 
                                     <div class="divide-y divide-slate-100 border border-slate-200/80 rounded-xl px-3.5 text-xs tabular-nums bg-slate-50/50">
                                         <div class="py-2.5 flex items-center justify-between gap-2">
                                             <div>
-                                                <div class="font-bold text-slate-800">Karbohidrat <span class="text-amber-600" x-text="`${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></span></div>
+                                                <div class="font-bold text-slate-800">Karbohidrat <span class="text-[#1E293B]" x-text="`${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></span></div>
                                                 <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.karbohidrat_g} g • ${calcResult.akg_evaluation?.percentages?.karbohidrat_g ?? 0}% AKG`"></div>
                                             </div>
                                             <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0"
@@ -177,7 +186,7 @@
                                         </div>
                                         <div class="py-2.5 flex items-center justify-between gap-2">
                                             <div>
-                                                <div class="font-bold text-slate-800">Protein <span class="text-[#059669]" x-text="`${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></span></div>
+                                                <div class="font-bold text-slate-800">Protein <span class="text-[#1E293B]" x-text="`${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></span></div>
                                                 <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.protein_total_g} g • ${calcResult.akg_evaluation?.percentages?.protein_total_g ?? 0}% AKG`"></div>
                                             </div>
                                             <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0"
@@ -186,7 +195,7 @@
                                         </div>
                                         <div class="py-2.5 flex items-center justify-between gap-2">
                                             <div>
-                                                <div class="font-bold text-slate-800">Lemak <span class="text-[#6D28D9]" x-text="`${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></span></div>
+                                                <div class="font-bold text-slate-800">Lemak <span class="text-[#1E293B]" x-text="`${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></span></div>
                                                 <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.lemak_g} g • ${calcResult.akg_evaluation?.percentages?.lemak_g ?? 0}% AKG`"></div>
                                             </div>
                                             <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0"
@@ -202,7 +211,7 @@
                                     <h2 class="font-bold text-slate-900">Rincian Zat Gizi Mikro</h2>
                                     <div class="flex items-center gap-2">
                                         <template x-if="selectedAkg()">
-                                            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-violet-50 text-[#4C0B8C]" x-text="`${selectedAkg().kategori} • ${selectedAkg().kelompok_umur}`"></span>
+                                            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-violet-50 text-[#4C0B8C]" x-text="effectiveAkgLabel()"></span>
                                         </template>
                                         <button type="button" x-show="calcResult" @click="showFullNutritionModal = true"
                                                 class="text-[11px] font-semibold px-2.5 py-1 rounded-lg nutri-solid-blue hover:opacity-90 text-white btn-press"
@@ -227,10 +236,10 @@
                                     <div class="space-y-3">
                                         <template x-if="selectedAkg()">
                                             <div class="grid grid-cols-2 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 tabular-nums">
-                                                <div><span class="text-slate-500 block">Serat</span><strong class="text-slate-800" x-text="`${Number(selectedAkg().serat_g || 0)} g`"></strong></div>
-                                                <div><span class="text-slate-500 block">Kalsium</span><strong class="text-slate-800" x-text="`${Number(selectedAkg().kalsium_mg || 0)} mg`"></strong></div>
-                                                <div><span class="text-slate-500 block">Besi (Fe)</span><strong class="text-slate-800" x-text="`${Number(selectedAkg().besi_mg || 0)} mg`"></strong></div>
-                                                <div><span class="text-slate-500 block">Vitamin C</span><strong class="text-slate-800" x-text="`${Number(selectedAkg().vit_c_mg || 0)} mg`"></strong></div>
+                                                <div><span class="text-slate-500 block">Serat</span><strong class="text-slate-800" x-text="`${effectiveAkgTargets().serat} g`"></strong></div>
+                                                <div><span class="text-slate-500 block">Kalsium</span><strong class="text-slate-800" x-text="`${effectiveAkgTargets().kalsium} mg`"></strong></div>
+                                                <div><span class="text-slate-500 block">Besi (Fe)</span><strong class="text-slate-800" x-text="`${effectiveAkgTargets().besi} mg`"></strong></div>
+                                                <div><span class="text-slate-500 block">Vitamin C</span><strong class="text-slate-800" x-text="`${effectiveAkgTargets().vitC} mg`"></strong></div>
                                             </div>
                                         </template>
                                     </div>
@@ -254,7 +263,7 @@
                                                     <span class="font-semibold text-slate-800" x-text="`${Math.round(anim.kalsium)} mg (${anim.pKalsium.toFixed(1)}% AKG)`"></span>
                                                 </div>
                                                 <div class="w-full h-1.5 rounded-full bg-slate-200/80 overflow-hidden">
-                                                    <div class="h-full nutri-solid-blue rounded-full" :style="`width: ${Math.min(100, anim.pKalsium)}%`"></div>
+                                                    <div class="h-full uym-blue rounded-full" :style="`width: ${Math.min(100, anim.pKalsium)}%`"></div>
                                                 </div>
                                             </div>
                                             <div>
@@ -272,7 +281,7 @@
                                                     <span class="font-semibold text-slate-800" x-text="`${anim.vitC.toFixed(1)} mg (${anim.pVitC.toFixed(1)}% AKG)`"></span>
                                                 </div>
                                                 <div class="w-full h-1.5 rounded-full bg-slate-200/80 overflow-hidden">
-                                                    <div class="h-full nutri-solid-blue rounded-full" :style="`width: ${Math.min(100, anim.pVitC)}%`"></div>
+                                                    <div class="h-full uym-blue rounded-full" :style="`width: ${Math.min(100, anim.pVitC)}%`"></div>
                                                 </div>
                                             </div>
                                         </div>

@@ -10,7 +10,7 @@ class AnthropometryService
     private static ?array $imtUReference = null;
     private static ?array $balitaReference = null;
 
-    public function evaluate(?User $user, ?AkgStandard $akg = null): array
+    public function evaluate(?User $user, ?AkgStandard $akg = null, ?AkgStandard $baseWomanAkg = null): array
     {
         $umur = $user?->umur_tahun !== null ? (int) $user->umur_tahun : null;
         $umurBulan = null;
@@ -25,8 +25,12 @@ class AnthropometryService
         }
         $kelompokUmur = $this->resolveAgeGroup($umur);
         $labelKelompokUmur = $this->ageGroupLabel($kelompokUmur);
-        $akgRefBb = ($akg && $akg->berat_badan_kg && (float) $akg->berat_badan_kg > 0)
-            ? (float) $akg->berat_badan_kg
+        $effectiveAkg = $this->resolveEffectiveAkg($akg, $user, $baseWomanAkg);
+        $akgCondition = $effectiveAkg['condition'];
+        $baseAkg = $effectiveAkg['base_akg'];
+        $additionAkg = $effectiveAkg['addition_akg'];
+        $akgRefBb = ($baseAkg && $baseAkg->berat_badan_kg && (float) $baseAkg->berat_badan_kg > 0)
+            ? (float) $baseAkg->berat_badan_kg
             : null;
 
         if (!$user || !$user->berat_badan_kg || !$user->tinggi_badan_cm) {
@@ -38,6 +42,8 @@ class AnthropometryService
                 'umur_bulan' => $umurBulan,
                 'umur_kelompok' => $kelompokUmur,
                 'umur_kelompok_label' => $labelKelompokUmur,
+                'akg_condition' => $akgCondition,
+                'akg_effective_label' => $effectiveAkg['label'],
                 'berat_badan_kg' => $user?->berat_badan_kg ? (float) $user->berat_badan_kg : null,
                 'tinggi_badan_cm' => $user?->tinggi_badan_cm ? (float) $user->tinggi_badan_cm : null,
                 'lingkar_pinggang_cm' => $user?->lingkar_pinggang_cm ? (float) $user->lingkar_pinggang_cm : null,
@@ -55,7 +61,7 @@ class AnthropometryService
                 'status_balita' => null,
                 'risiko_komorbid' => null,
                 'imt_badge_tone' => null,
-                'catatan_usia' => $this->ageNote($kelompokUmur, $umur),
+                'catatan_usia' => $this->ageNote($kelompokUmur, $umur, $akgCondition),
                 'bbi_kg' => null,
                 'bb_adjusted_kg' => null,
                 'akg_ref_bb_kg' => $akgRefBb,
@@ -139,7 +145,12 @@ class AnthropometryService
             $bbAdjusted = round($bbi + 0.25 * ($bb - $bbi), 2);
 
             // Estimasi kebutuhan AKG terkoreksi BB (bukan target defisit terapi).
-            if ($imtMentah >= 18.5 && $imtMentah < 23.0) {
+            if ($akgCondition === 'hamil') {
+                // Saat hamil, BB aktual mencakup berat janin & cairan; gunakan BBI agar tidak double-counting dengan tambahan kalori kehamilan.
+                $bbDasar = $bbi;
+                $koreksiMetode = 'bbi_hamil';
+                $koreksiLabel = 'Berat Badan Ideal (Pra-Hamil)';
+            } elseif ($imtMentah >= 18.5 && $imtMentah < 23.0) {
                 $bbDasar = $bb;
                 $koreksiMetode = 'berat_badan_aktual';
                 $koreksiLabel = 'Berat Badan Aktual';
@@ -163,14 +174,16 @@ class AnthropometryService
 
         $obesitasSentral = null;
         $obesitasSentralKode = null;
-        if (!$isChild && $lp !== null && $lp > 0) {
+        if (!$isChild && $akgCondition !== 'hamil' && $lp !== null && $lp > 0) {
             $limit = $gender === 'L' ? 90.0 : 80.0;
             $obesitasSentral = $lp > $limit;
             $obesitasSentralKode = $obesitasSentral ? 1 : 0;
         }
 
-        $estimasiEnergiAkg = ($akg && $akg->energi_kkal)
-            ? round((float) $akg->energi_kkal * $factor, 1)
+        $baseEnergy = ($baseAkg && $baseAkg->energi_kkal !== null) ? (float) $baseAkg->energi_kkal : null;
+        $addEnergy = ($additionAkg && $additionAkg->energi_kkal !== null) ? (float) $additionAkg->energi_kkal : 0.0;
+        $estimasiEnergiAkg = $baseEnergy !== null
+            ? round(($baseEnergy * $factor) + $addEnergy, 1)
             : null;
 
         $targetTerapi = $this->buildTherapyTarget(
@@ -182,7 +195,8 @@ class AnthropometryService
             $bbi,
             $bbAdjusted,
             $estimasiEnergiAkg,
-            $isChild ? $kategori : null
+            $isChild ? $kategori : null,
+            $akgCondition
         );
 
         return [
@@ -193,6 +207,8 @@ class AnthropometryService
             'umur_bulan' => $umurBulan,
             'umur_kelompok' => $kelompokUmur,
             'umur_kelompok_label' => $labelKelompokUmur,
+            'akg_condition' => $akgCondition,
+            'akg_effective_label' => $effectiveAkg['label'],
             'berat_badan_kg' => round($bb, 2),
             'tinggi_badan_cm' => round($tb, 2),
             'lingkar_pinggang_cm' => $lp !== null ? round($lp, 2) : null,
@@ -210,7 +226,7 @@ class AnthropometryService
             'status_balita' => $statusBalita,
             'risiko_komorbid' => $risiko,
             'imt_badge_tone' => $tone,
-            'catatan_usia' => $this->ageNote($kelompokUmur, $umur),
+            'catatan_usia' => $this->ageNote($kelompokUmur, $umur, $akgCondition),
             'bbi_kg' => $bbi,
             'bb_adjusted_kg' => $bbAdjusted,
             'akg_ref_bb_kg' => $akgRefBb,
@@ -520,8 +536,15 @@ class AnthropometryService
         };
     }
 
-    public function ageNote(?string $group, ?int $umur = null): ?string
+    public function ageNote(?string $group, ?int $umur = null, ?string $akgCondition = null): ?string
     {
+        if ($akgCondition === 'hamil') {
+            return 'Profil Hamil aktif: kebutuhan dihitung dari AKG dasar Perempuan ditambah kebutuhan kehamilan (Permenkes 28/2019). Lingkar pinggang dan target defisit kalori tidak digunakan selama kehamilan.';
+        }
+        if ($akgCondition === 'menyusui') {
+            return 'Profil Menyusui aktif: kebutuhan dihitung dari AKG dasar Perempuan ditambah kebutuhan laktasi (Permenkes 28/2019). Defisit kalori ketat tidak disarankan agar produksi ASI terjaga.';
+        }
+
         if ($group === 'anak') {
             if ($umur !== null && $umur < 5) {
                 return 'Anak di bawah 5 tahun dinilai dengan BB/U, PB/U atau TB/U, dan BB/PB atau BB/TB.';
@@ -534,6 +557,90 @@ class AnthropometryService
             'lansia' => 'Usia 65 tahun ke atas: IMT normal bisa sedikit lebih tinggi. Target penurunan BB perlu hati-hati.',
             default => null,
         };
+    }
+
+    public function resolveAkgCondition(?AkgStandard $akg): ?string
+    {
+        if (!$akg) {
+            return null;
+        }
+        $kat = mb_strtolower(trim((string) $akg->kategori));
+        if (str_contains($kat, 'hamil')) {
+            return 'hamil';
+        }
+        if (str_contains($kat, 'menyusui')) {
+            return 'menyusui';
+        }
+
+        return null;
+    }
+
+    public function resolveBaseWomanAkg(?User $user = null): ?AkgStandard
+    {
+        $umur = $user?->umur_tahun !== null ? (int) $user->umur_tahun : 25;
+        $group = match (true) {
+            $umur <= 12 => '10 - 12 tahun',
+            $umur <= 15 => '13 - 15 tahun',
+            $umur <= 18 => '16 - 18 tahun',
+            $umur <= 29 => '19 - 29 tahun',
+            $umur <= 49 => '30 - 49 tahun',
+            $umur <= 64 => '50 - 64 tahun',
+            $umur <= 80 => '65 - 80 tahun',
+            default => '80+ tahun',
+        };
+        if ($umur < 10) {
+            $group = '19 - 29 tahun';
+        }
+
+        return AkgStandard::where('kategori', 'Perempuan')
+            ->where('kelompok_umur', $group)
+            ->first()
+            ?? AkgStandard::where('kategori', 'Perempuan')
+                ->where('kelompok_umur', '19 - 29 tahun')
+                ->first();
+    }
+
+    /**
+     * Memecah profil AKG tambahan (Hamil/Menyusui) menjadi AKG dasar Perempuan + tambahan Permenkes 2019.
+     *
+     * @return array{condition: ?string, is_additional: bool, base_akg: ?AkgStandard, addition_akg: ?AkgStandard, label: ?string}
+     */
+    public function resolveEffectiveAkg(?AkgStandard $akg, ?User $user = null, ?AkgStandard $baseWomanOverride = null): array
+    {
+        if (!$akg) {
+            return [
+                'condition' => null,
+                'is_additional' => false,
+                'base_akg' => null,
+                'addition_akg' => null,
+                'label' => null,
+            ];
+        }
+
+        $condition = $this->resolveAkgCondition($akg);
+        if ($condition === null) {
+            return [
+                'condition' => null,
+                'is_additional' => false,
+                'base_akg' => $akg,
+                'addition_akg' => null,
+                'label' => "{$akg->kategori} ({$akg->kelompok_umur})",
+            ];
+        }
+
+        $base = $baseWomanOverride ?: $this->resolveBaseWomanAkg($user);
+        $condTitle = $condition === 'hamil' ? 'Hamil' : 'Menyusui';
+        $label = $base
+            ? "{$base->kategori} ({$base->kelompok_umur}) + {$condTitle} ({$akg->kelompok_umur})"
+            : "{$condTitle} ({$akg->kelompok_umur})";
+
+        return [
+            'condition' => $condition,
+            'is_additional' => true,
+            'base_akg' => $base ?: $akg,
+            'addition_akg' => $base ? $akg : null,
+            'label' => $label,
+        ];
     }
 
     public function calculateBbi(string $gender, float $tinggiCm, float $fallbackKg): float
@@ -555,7 +662,7 @@ class AnthropometryService
                 $group = match (true) {
                     $umurBulan <= 5 => '0 - 5 bulan',
                     $umurBulan <= 11 => '6 - 11 bulan',
-                    $umurBulan <= 35 => '1 - 3 tahun',
+                    $umurBulan <= 47 => '1 - 3 tahun',
                     $umurBulan <= 71 => '4 - 6 tahun',
                     default => '7 - 9 tahun',
                 };
@@ -602,6 +709,21 @@ class AnthropometryService
         }
 
         return ['label' => 'Lebih', 'code' => 3, 'tone' => 'rose'];
+    }
+
+    public function classifySodiumAdequacy(?float $percent): array
+    {
+        if ($percent === null) {
+            return ['label' => '-', 'code' => null, 'tone' => 'slate'];
+        }
+        if ($percent < 80.0) {
+            return ['label' => 'Aman', 'code' => 1, 'tone' => 'emerald'];
+        }
+        if ($percent <= 100.0) {
+            return ['label' => 'Waspada', 'code' => 2, 'tone' => 'amber'];
+        }
+
+        return ['label' => 'Berlebih', 'code' => 3, 'tone' => 'rose'];
     }
 
     public function evaluateMacroDistribution(array $macroEnergyPercent): array
@@ -666,7 +788,8 @@ class AnthropometryService
         ?float $bbi,
         ?float $bbAdjusted,
         ?float $estimasiEnergiAkg,
-        ?string $anakKategori = null
+        ?string $anakKategori = null,
+        ?string $akgCondition = null
     ): array {
         $base = [
             'berlaku' => false,
@@ -684,6 +807,22 @@ class AnthropometryService
             'rule_of_thumb' => null,
             'catatan' => 'Target terapi ditampilkan terpisah dari estimasi kebutuhan AKG.',
         ];
+
+        if ($akgCondition === 'hamil' || $akgCondition === 'menyusui') {
+            $base['defisit_kkal_per_hari'] = null;
+            $base['lemak_maks_persen'] = null;
+            $base['target_turun_bb_persen_6bulan'] = null;
+            $base['target_turun_bb_kg_6bulan'] = null;
+            $base['laju_penurunan_kg_per_minggu'] = null;
+            $base['alasan'] = $akgCondition === 'hamil'
+                ? 'Target penurunan berat badan tidak berlaku selama kehamilan. Fokus pada pemenuhan gizi ibu dan janin.'
+                : 'Selama menyusui, target defisit kalori tidak direkomendasikan tanpa pengawasan tenaga kesehatan agar produksi ASI tetap terjaga.';
+            $base['catatan'] = $akgCondition === 'hamil'
+                ? 'Kehamilan bukan indikasi diet defisit kalori.'
+                : 'Konsultasikan pengaturan berat badan pascamelahirkan dengan tenaga kesehatan.';
+
+            return $base;
+        }
 
         if ($isChild) {
             $base['defisit_kkal_per_hari'] = null;
@@ -720,7 +859,7 @@ class AnthropometryService
         }
 
         if ($imtMentah >= 25.0) {
-            $useAdjusted = $imtMentah > 30.0;
+            $useAdjusted = $imtMentah >= 30.0;
             $dasarBb = $useAdjusted ? $bbAdjusted : $bbi;
             if ($dasarBb !== null) {
                 $base['rule_of_thumb'] = [
