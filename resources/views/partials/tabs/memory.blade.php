@@ -2,7 +2,6 @@
                     <div class="flex items-center justify-between">
                         <div>
                             <h2 class="font-bold text-slate-900">Audit Makanan Tersimpan</h2>
-                            <p class="text-xs text-slate-500">Tinjau atau hapus data makanan hasil konfirmasi pengguna.</p>
                         </div>
                         <button @click="runLearningNow()" class="px-4 py-2 uym-blue uym-blue-hover text-white rounded-xl text-xs font-semibold transition">Proses Antrean</button>
                     </div>

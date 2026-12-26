@@ -81,26 +81,65 @@
         <div x-show="!loadingStudentDetail && studentDetail && studentDetail.logs.length === 0"
              class="p-10 text-center bg-white">
             <p class="text-sm font-semibold text-slate-700">Belum ada log makan yang dicatat.</p>
-            <p class="text-xs text-slate-500 mt-1">Mahasiswa ini belum menyimpan riwayat asupan dari Menu Composer maupun Scan Foto.</p>
         </div>
 
         <template x-if="!loadingStudentDetail && studentDetail && studentDetail.logs.length > 0 && activeRecapSummary()">
             <div class="p-6 overflow-y-auto space-y-6 text-xs tabular-nums bg-white">
 
                 <template x-if="studentDetail.anthropometry?.has_profile">
-                    <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-                            <span class="font-bold text-slate-800" x-text="`${studentDetail.anthropometry.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}, ${studentDetail.anthropometry.umur_tahun || '-'} thn`"></span>
-                            <span class="text-slate-600" x-text="`BB ${studentDetail.anthropometry.berat_badan_kg} kg • TB ${studentDetail.anthropometry.tinggi_badan_cm} cm`"></span>
-                            <template x-if="studentDetail.anthropometry.lingkar_pinggang_cm">
-                                <span :class="studentDetail.anthropometry.obesitas_sentral ? 'text-rose-600 font-semibold' : 'text-slate-600'"
-                                      x-text="`LP ${studentDetail.anthropometry.lingkar_pinggang_cm} cm${studentDetail.anthropometry.obesitas_sentral ? ' (Obesitas Sentral)' : ''}`"></span>
-                            </template>
-                            <span class="text-slate-500" x-text="`BBI ${studentDetail.anthropometry.bbi_kg} kg • Koreksi ${Number(studentDetail.anthropometry.correction_factor).toFixed(2)}×`"></span>
+                    <div class="space-y-2">
+                        <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                                <span class="font-bold text-slate-800" x-text="`${studentDetail.anthropometry.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}, ${formatUsia(studentDetail.anthropometry)}`"></span>
+                                <span class="text-slate-600" x-text="`BB ${studentDetail.anthropometry.berat_badan_kg} kg • TB ${studentDetail.anthropometry.tinggi_badan_cm} cm`"></span>
+                                <template x-if="studentDetail.anthropometry.lingkar_pinggang_cm && studentDetail.anthropometry.umur_kelompok !== 'anak'">
+                                    <span :class="studentDetail.anthropometry.obesitas_sentral ? 'text-rose-600 font-semibold' : 'text-slate-600'"
+                                          x-text="`LP ${studentDetail.anthropometry.lingkar_pinggang_cm} cm${studentDetail.anthropometry.obesitas_sentral ? ' (Obesitas Sentral)' : ''}`"></span>
+                                </template>
+                                <template x-if="studentDetail.anthropometry.bbi_kg !== null && studentDetail.anthropometry.bbi_kg !== undefined">
+                                    <span class="text-slate-600" x-text="`BB ideal ${studentDetail.anthropometry.bbi_kg} kg`"></span>
+                                </template>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0"
+                                  :class="imtBadgeClass(studentDetail.anthropometry.imt_badge_tone)"
+                                  x-text="studentDetail.anthropometry.metode_klasifikasi === 'who_2006_balita' && studentDetail.anthropometry.status_balita
+                                      ? `${studentDetail.anthropometry.status_balita.label_bb_tb} ${studentDetail.anthropometry.imt_kategori} (z ${formatZ(studentDetail.anthropometry.status_balita.bb_tb.z_score)})`
+                                      : `IMT ${Number(studentDetail.anthropometry.imt).toFixed(2)} • ${studentDetail.anthropometry.imt_kategori}${studentDetail.anthropometry.imt_z_score !== null && studentDetail.anthropometry.imt_z_score !== undefined ? ` (z ${formatZ(studentDetail.anthropometry.imt_z_score)})` : ''}`"></span>
                         </div>
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0"
-                              :class="imtBadgeClass(studentDetail.anthropometry.imt_badge_tone)"
-                              x-text="`IMT ${Number(studentDetail.anthropometry.imt).toFixed(2)} • ${studentDetail.anthropometry.imt_kategori}`"></span>
+                        <template x-if="studentDetail.anthropometry.klasifikasi_balita_berlaku && studentDetail.anthropometry.status_balita">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div class="rounded-xl border border-slate-200 bg-white p-3">
+                                    <div class="text-[10px] font-semibold text-slate-500">BB/U</div>
+                                    <div class="mt-0.5 font-bold text-slate-800"
+                                         x-text="`${studentDetail.anthropometry.status_balita.bb_u.kategori} (z ${formatZ(studentDetail.anthropometry.status_balita.bb_u.z_score)})`"></div>
+                                </div>
+                                <div class="rounded-xl border border-slate-200 bg-white p-3">
+                                    <div class="text-[10px] font-semibold text-slate-500" x-text="studentDetail.anthropometry.status_balita.label_tb_u"></div>
+                                    <div class="mt-0.5 font-bold text-slate-800"
+                                         x-text="`${studentDetail.anthropometry.status_balita.tb_u.kategori} (z ${formatZ(studentDetail.anthropometry.status_balita.tb_u.z_score)})`"></div>
+                                </div>
+                                <div class="rounded-xl border border-slate-200 bg-white p-3">
+                                    <div class="text-[10px] font-semibold text-slate-500" x-text="studentDetail.anthropometry.status_balita.label_bb_tb"></div>
+                                    <div class="mt-0.5 font-bold text-slate-800"
+                                         x-text="`${studentDetail.anthropometry.status_balita.bb_tb.kategori} (z ${formatZ(studentDetail.anthropometry.status_balita.bb_tb.z_score)})`"></div>
+                                </div>
+                            </div>
+                        </template>
+                        <template x-if="studentDetail.anthropometry.catatan_usia">
+                            <div class="rounded-xl border p-3 text-xs"
+                                 :class="studentDetail.anthropometry.umur_kelompok === 'lansia'
+                                     ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                     : 'border-slate-200 bg-white text-slate-600'"
+                                 x-text="studentDetail.anthropometry.catatan_usia"></div>
+                        </template>
+                        <template x-if="studentDetail.anthropometry.target_terapi?.berlaku">
+                            <div class="rounded-xl border border-violet-200 bg-violet-50/60 p-3 text-[11px] text-slate-700 leading-relaxed flex flex-wrap gap-x-4 gap-y-1">
+                                <span class="font-bold text-[#4C0B8C]">Target Turun Berat Badan:</span>
+                                <span x-text="`± ${Math.round(studentDetail.anthropometry.target_terapi.estimasi_energi_kkal ?? 0)} kkal/hari`"></span>
+                                <span>Lemak &lt;30%</span>
+                                <span>Turun 5–10% BB dalam 6 bulan</span>
+                            </div>
+                        </template>
                     </div>
                 </template>
 
@@ -111,7 +150,7 @@
                             <span class="text-[#6D28D9]" x-text="`${activeRecapSummary().akg_evaluation?.percentages?.energi_kkal ?? 0}% AKG`"></span>
                         </div>
                         <div class="mt-1 text-lg font-extrabold text-slate-900" x-text="`${activeRecapSummary().totals.energi_kkal} kkal`"></div>
-                        <div class="text-[11px] text-slate-400" x-text="`Target: ${activeRecapSummary().akg_evaluation?.targets?.energi_kkal ?? '-'} kkal`"></div>
+                        <div class="text-[11px] text-slate-500" x-text="`Target: ${activeRecapSummary().akg_evaluation?.targets?.energi_kkal ?? '-'} kkal`"></div>
                         <div class="mt-2 h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
                             <div class="h-full rounded-full uym-blue transition-all duration-300"
                                  :style="`width: ${Math.min(100, Number(activeRecapSummary().akg_evaluation?.percentages?.energi_kkal || 0))}%`"></div>
@@ -141,7 +180,7 @@
                             <span class="text-[#6D28D9]" x-text="`${activeRecapSummary().akg_evaluation?.percentages?.protein_total_g ?? 0}% AKG`"></span>
                         </div>
                         <div class="mt-1 text-lg font-extrabold text-slate-900" x-text="`${activeRecapSummary().totals.protein_total_g} g`"></div>
-                        <div class="text-[11px] text-slate-400" x-text="`Target: ${activeRecapSummary().akg_evaluation?.targets?.protein_total_g ?? '-'} g`"></div>
+                        <div class="text-[11px] text-slate-500" x-text="`Target: ${activeRecapSummary().akg_evaluation?.targets?.protein_total_g ?? '-'} g`"></div>
                         <div class="mt-2 h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
                             <div class="h-full rounded-full uym-blue transition-all duration-300"
                                  :style="`width: ${Math.min(100, Number(activeRecapSummary().akg_evaluation?.percentages?.protein_total_g || 0))}%`"></div>
@@ -154,7 +193,7 @@
                             <span class="text-[#4C0B8C]" x-text="`${activeRecapSummary().akg_evaluation?.percentages?.kalium_mg ?? 0}% AKG`"></span>
                         </div>
                         <div class="mt-1 text-lg font-extrabold text-slate-900" x-text="`${activeRecapSummary().totals.kalium_mg} mg`"></div>
-                        <div class="text-[11px] text-slate-400" x-text="`Target: ${activeRecapSummary().akg_evaluation?.targets?.kalium_mg ?? '-'} mg`"></div>
+                        <div class="text-[11px] text-slate-500" x-text="`Target: ${activeRecapSummary().akg_evaluation?.targets?.kalium_mg ?? '-'} mg`"></div>
                         <div class="mt-2 h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
                             <div class="h-full rounded-full nutri-solid-blue transition-all duration-300"
                                  :style="`width: ${Math.min(100, Number(activeRecapSummary().akg_evaluation?.percentages?.kalium_mg || 0))}%`"></div>
@@ -242,7 +281,7 @@
                                 <div>
                                     <div class="text-slate-500">Lemak</div>
                                     <div class="text-sm font-extrabold text-[#6D28D9]" x-text="`${activeRecapSummary().macro_energy_percent?.lemak_pct ?? 0}%`"></div>
-                                    <div class="text-[11px] text-slate-400" x-text="`${activeRecapSummary().totals.lemak_g} g • 20-30%`"></div>
+                                    <div class="text-[11px] text-slate-400" x-text="`${activeRecapSummary().totals.lemak_g} g • 20-&lt;30%`"></div>
                                 </div>
                                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
                                       :class="macroBadgeClass(activeRecapSummary().macro_balance?.lemak?.tone)"

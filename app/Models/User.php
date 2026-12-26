@@ -13,7 +13,7 @@ use Illuminate\Notifications\Notifiable;
 
 #[Fillable([
     'username', 'name', 'email', 'password', 'role', 'prodi', 'akg_standard_id',
-    'jenis_kelamin', 'umur_tahun', 'berat_badan_kg', 'tinggi_badan_cm', 'lingkar_pinggang_cm',
+    'jenis_kelamin', 'umur_tahun', 'umur_bulan', 'berat_badan_kg', 'tinggi_badan_cm', 'lingkar_pinggang_cm',
     'auth_provider', 'uym_external_id',
 ])]
 #[Hidden(['password', 'remember_token'])]
@@ -28,6 +28,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'umur_tahun' => 'integer',
+            'umur_bulan' => 'integer',
             'berat_badan_kg' => 'float',
             'tinggi_badan_cm' => 'float',
             'lingkar_pinggang_cm' => 'float',

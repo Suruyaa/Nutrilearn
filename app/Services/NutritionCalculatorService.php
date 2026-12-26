@@ -94,12 +94,18 @@ class NutritionCalculatorService
             : null;
 
         $warnings = [];
-        $akg = $akgStandardId
-            ? AkgStandard::find($akgStandardId)
-            : AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
+        $akg = $akgStandardId ? AkgStandard::find($akgStandardId) : null;
+        if (!$akg && $user && $user->umur_tahun !== null) {
+            $akg = $this->anthropometry->resolveAkgForDemographics(
+                $user->jenis_kelamin === 'P' ? 'P' : 'L',
+                (int) $user->umur_tahun,
+                $user->umur_bulan !== null ? (int) $user->umur_bulan : null
+            );
+        }
+        $akg ??= AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
 
         $antro = $this->anthropometry->evaluate($user, $akg);
-        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro['correction_factor']) : null;
+        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro) : null;
 
         if ($akgEval) {
             if (($akgEval['percentages']['natrium_mg'] ?? 0) >= 80) {
@@ -162,9 +168,16 @@ class NutritionCalculatorService
             ? round($totals['natrium_mg'] / $totals['kalium_mg'], 2)
             : null;
 
+        if (!$akg && $user && $user->umur_tahun !== null) {
+            $akg = $this->anthropometry->resolveAkgForDemographics(
+                $user->jenis_kelamin === 'P' ? 'P' : 'L',
+                (int) $user->umur_tahun,
+                $user->umur_bulan !== null ? (int) $user->umur_bulan : null
+            );
+        }
         $akg ??= AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
         $antro = $this->anthropometry->evaluate($user, $akg);
-        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro['correction_factor']) : null;
+        $akgEval = $akg ? $this->buildAkgEvaluation($totals, $akg, $antro) : null;
 
         $macroEnergyPercent = $this->computeMacroEnergyPercent($totals);
         $macroBalance = $this->anthropometry->evaluateMacroDistribution($macroEnergyPercent);
@@ -179,8 +192,9 @@ class NutritionCalculatorService
         ];
     }
 
-    private function buildAkgEvaluation(array $totals, AkgStandard $akg, float $correctionFactor): array
+    private function buildAkgEvaluation(array $totals, AkgStandard $akg, array $antro): array
     {
+        $correctionFactor = (float) ($antro['correction_factor'] ?? 1.0);
         $baseTargets = [
             'energi_kkal' => (float) $akg->energi_kkal,
             'protein_total_g' => (float) $akg->protein_g,
@@ -213,11 +227,14 @@ class NutritionCalculatorService
         return [
             'id' => $akg->id,
             'label' => "{$akg->kategori} ({$akg->kelompok_umur})",
+            'metode' => 'estimasi_akg_terkoreksi_bb',
+            'catatan' => 'Target zat gizi ini adalah estimasi kebutuhan AKG terkoreksi BB, bukan target defisit penurunan berat badan.',
             'correction_factor' => $correctionFactor,
             'base_targets' => $baseTargets,
             'targets' => $adjustedTargets,
             'percentages' => $percentages,
             'adequacy_categories' => $adequacy,
+            'target_terapi' => $antro['target_terapi'] ?? null,
         ];
     }
 

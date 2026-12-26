@@ -13,7 +13,7 @@
                     <button type="button" @click="openImtStep()"
                             class="flex items-center gap-2 bg-white border border-slate-200 hover:border-violet-300 hover:bg-violet-50/50 rounded-xl px-3 py-2 shadow-sm text-xs font-semibold text-slate-800 transition btn-press shrink-0">
                         <span class="w-2 h-2 rounded-full shrink-0" :class="anthropometry?.has_profile ? imtDotClass(anthropometry.imt_badge_tone) : 'bg-slate-300'"></span>
-                        <span class="tabular-nums" x-text="anthropometry?.has_profile ? `IMT ${Number(anthropometry.imt).toFixed(2)} • ${anthropometry.imt_kategori}` : 'Atur IMT'"></span>
+                        <span class="tabular-nums" x-text="!anthropometry?.has_profile ? 'Atur Data Tubuh' : (anthropometry.metode_klasifikasi === 'who_2006_balita' ? `Balita • ${anthropometry.imt_kategori}` : (anthropometry.metode_klasifikasi === 'imt_u_who_2007' ? `IMT/U • ${anthropometry.imt_kategori}` : `IMT ${Number(anthropometry.imt).toFixed(2)} • ${anthropometry.imt_kategori}`))"></span>
                     </button>
                     <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm w-full sm:w-auto">
                         <label class="text-xs font-medium text-slate-500 shrink-0">Profil AKG:</label>

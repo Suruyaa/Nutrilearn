@@ -1,7 +1,6 @@
                 <section x-show="tab === 'scan'" class="grid grid-cols-1 lg:grid-cols-12 gap-6 panel-enter" style="display: none;">
                     <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
                         <h2 class="font-bold text-slate-900">Scan Foto Makanan</h2>
-                        <p class="text-xs text-slate-500">Unggah atau ambil foto makanan untuk mendeteksi bahan penyusun dan menghitung kandungan gizinya.</p>
 
                         <!-- Separate inputs prevent mobile browsers from forcing the camera picker. -->
                         <input x-ref="galleryInput" type="file" accept="image/*" @change="handleImageSelect($event)" class="hidden">
@@ -64,7 +63,7 @@
                         </template>
 
                         <template x-if="!scanning && !scanResult">
-                            <p class="text-sm text-slate-400 py-10 text-center">Unggah foto makanan di sebelah kiri untuk melihat komponen bahan penyusunnya.</p>
+                            <p class="text-sm text-slate-400 py-10 text-center">Belum ada foto.</p>
                         </template>
 
                         <template x-if="!scanning && scanResult">

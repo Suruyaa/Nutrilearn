@@ -169,6 +169,7 @@
     @if($user->canAuditMemory())
         @include('partials.modals.student-recap-detail')
     @endif
+    <script src="{{ asset('js/imt-preview.js') }}?v={{ filemtime(public_path('js/imt-preview.js')) }}"></script>
     @include('partials.scripts')
 </body>
 </html>

@@ -204,7 +204,7 @@ paths:
       summary: Ambil profil antropometri dan IMT pengguna
       responses:
         '200':
-          description: Data IMT, klasifikasi, berat badan ideal, lingkar pinggang, dan faktor koreksi AKG.
+          description: Data IMT mentah/tampilan, klasifikasi dewasa KMK 509/2025, IMT/U WHO 2007 untuk usia 5-17 tahun (z-score), atau indeks WHO 2006 untuk anak <5 tahun (BB/U, PB/U atau TB/U, BB/PB atau BB/TB), kelompok umur, lingkar pinggang, estimasi faktor koreksi AKG, serta target terapi penurunan BB yang terpisah (tidak berlaku untuk anak).
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
@@ -222,14 +222,21 @@ paths:
                   type: string
                   enum: [L, P]
                   example: L
-                umur_tahun: { type: integer, example: 21 }
-                berat_badan_kg: { type: number, example: 64 }
+                umur_tahun: { type: integer, minimum: 0, maximum: 120, example: 21 }
+                umur_bulan:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                  maximum: 59
+                  description: Wajib untuk anak di bawah 5 tahun (total bulan 0-59); dikosongkan untuk usia 5 tahun ke atas.
+                  example: null
+                berat_badan_kg: { type: number, minimum: 2, maximum: 250, example: 64 }
                 tinggi_badan_cm: { type: number, example: 170 }
                 lingkar_pinggang_cm: { type: number, nullable: true, example: 82 }
                 akg_standard_id: { type: integer, nullable: true, example: 9 }
       responses:
         '200':
-          description: Profil antropometri tersimpan beserta hasil analisis IMT dan faktor koreksi AKG.
+          description: Profil antropometri tersimpan beserta hasil analisis gizi (IMT dewasa, IMT/U usia 5-17 tahun, atau BB/U, PB/TB/U, BB/PB/TB untuk usia <5 tahun), estimasi koreksi AKG, dan target terapi terpisah (bila diindikasikan).
         '422':
           description: Data input tidak valid.
 

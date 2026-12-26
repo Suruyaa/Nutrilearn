@@ -54,10 +54,14 @@ class SpssExcelExportService
             ->first();
 
         $respondentHeaders = [
-            'NIM', 'Nama', 'Email', 'Jenis_Kelamin_Kode', 'Jenis_Kelamin', 'Umur_Thn',
+            'NIM', 'Nama', 'Email', 'Jenis_Kelamin_Kode', 'Jenis_Kelamin', 'Umur_Thn', 'Umur_Bulan',
+            'Kelompok_Umur', 'Kelompok_Umur_Kode',
             'BB_kg', 'TB_cm', 'Lingkar_Pinggang_cm', 'Obesitas_Sentral_Kode',
-            'IMT', 'Kategori_IMT_Kode', 'Kategori_IMT', 'BBI_kg', 'BB_Adjusted_kg', 'Faktor_Koreksi_BB',
+            'IMT', 'IMT_ZScore', 'BB_U_ZScore', 'BB_U_Kode', 'BB_U_Kategori',
+            'TB_U_ZScore', 'TB_U_Kode', 'TB_U_Kategori', 'BB_TB_ZScore', 'BB_TB_Kode', 'BB_TB_Kategori',
+            'Metode_Klasifikasi_IMT', 'Kategori_IMT_Kode', 'Kategori_IMT', 'BBI_kg', 'BB_Adjusted_kg', 'Metode_Koreksi_BB', 'Faktor_Koreksi_BB',
             'Profil_AKG', 'Jumlah_Log', 'Jumlah_Hari_Log',
+            'Indikasi_Terapi_BB_Kode', 'Target_Terapi_Energi_kkal', 'RuleOfThumb_Min_kkal', 'RuleOfThumb_Max_kkal',
             'Target_Energi_kkal', 'Total_Energi_kkal', 'Rata_Harian_Energi_kkal', 'Persen_AKG_Energi', 'Status_Energi_Kode',
             'Target_Protein_g', 'Total_Protein_g', 'Persen_AKG_Protein', 'Status_Protein_Kode', 'Persen_Energi_Protein',
             'Target_Lemak_g', 'Total_Lemak_g', 'Persen_AKG_Lemak', 'Status_Lemak_Kode', 'Persen_Energi_Lemak',
@@ -95,7 +99,15 @@ class SpssExcelExportService
         $perLogRows = [];
 
         foreach ($students as $student) {
-            $akg = $student->akgStandard ?: $defaultAkg;
+            $akg = $student->akgStandard;
+            if (!$akg && $student->umur_tahun !== null) {
+                $akg = $this->anthropometry->resolveAkgForDemographics(
+                    $student->jenis_kelamin === 'P' ? 'P' : 'L',
+                    (int) $student->umur_tahun,
+                    $student->umur_bulan !== null ? (int) $student->umur_bulan : null
+                );
+            }
+            $akg = $akg ?: $defaultAkg;
             $logs = $student->mealLogs->sortBy([
                 ['log_date', 'asc'],
                 ['created_at', 'asc'],
@@ -120,6 +132,17 @@ class SpssExcelExportService
                 ? $this->anthropometry->classifyAdequacy($dailyPctEnergy)
                 : ['code' => null];
 
+            $therapy = $antro['target_terapi'] ?? [];
+            $ruleOfThumb = $therapy['rule_of_thumb'] ?? null;
+            $statusBalita = $antro['status_balita'] ?? null;
+            $bbU = is_array($statusBalita['bb_u'] ?? null) ? $statusBalita['bb_u'] : [];
+            $tbU = is_array($statusBalita['tb_u'] ?? null) ? $statusBalita['tb_u'] : [];
+            $bbTb = is_array($statusBalita['bb_tb'] ?? null) ? $statusBalita['bb_tb'] : [];
+            $imtClassApplicable = (bool) ($antro['klasifikasi_dewasa_berlaku'] ?? false);
+            $therapyIndicationCode = $imtClassApplicable
+                ? (!empty($therapy['indikasi_penurunan_bb']) ? 1 : 0)
+                : null;
+
             $respondentRows[] = [
                 $student->username ?: '',
                 $student->name,
@@ -127,19 +150,38 @@ class SpssExcelExportService
                 $antro['jenis_kelamin_kode'],
                 $antro['jenis_kelamin'] === 'L' ? 'Laki-laki' : ($antro['jenis_kelamin'] === 'P' ? 'Perempuan' : ''),
                 $antro['umur_tahun'],
+                $antro['umur_bulan'] ?? null,
+                $antro['umur_kelompok_label'] ?? '',
+                $this->ageGroupCode($antro['umur_kelompok'] ?? null),
                 $antro['berat_badan_kg'],
                 $antro['tinggi_badan_cm'],
                 $antro['lingkar_pinggang_cm'],
                 $antro['obesitas_sentral_kode'],
                 $antro['imt'],
+                $antro['imt_z_score'] ?? null,
+                $bbU['z_score'] ?? null,
+                $bbU['kode'] ?? null,
+                $bbU['kategori'] ?? '',
+                $tbU['z_score'] ?? null,
+                $tbU['kode'] ?? null,
+                $tbU['kategori'] ?? '',
+                $bbTb['z_score'] ?? null,
+                $bbTb['kode'] ?? null,
+                $bbTb['kategori'] ?? '',
+                $antro['metode_klasifikasi'] ?? '',
                 $antro['imt_kode'],
                 $antro['imt_kategori'] ?? '',
                 $antro['bbi_kg'],
                 $antro['bb_adjusted_kg'],
+                $antro['koreksi_metode'] ?? '',
                 $antro['correction_factor'],
                 $summary['akg_evaluation']['label'] ?? '',
                 $logs->count(),
                 $uniqueDays,
+                $therapyIndicationCode,
+                $therapy['estimasi_energi_kkal'] ?? null,
+                $ruleOfThumb['min_kkal'] ?? null,
+                $ruleOfThumb['max_kkal'] ?? null,
                 $targets['energi_kkal'] ?? null,
                 $totals['energi_kkal'],
                 $dailyAvgEnergy,
@@ -256,19 +298,35 @@ class SpssExcelExportService
         $codebookHeaders = ['Nama_Variabel', 'Label', 'Tipe_Data', 'Keterangan_Kode'];
         $codebookRows = [
             ['Jenis_Kelamin_Kode', 'Jenis Kelamin', 'Nominal', '1 = Laki-laki; 2 = Perempuan'],
-            ['Obesitas_Sentral_Kode', 'Status Obesitas Sentral', 'Nominal', '0 = Normal; 1 = Obesitas Sentral (L > 90 cm, P > 80 cm)'],
-            ['IMT', 'Indeks Massa Tubuh (kg/m2)', 'Scale', 'BB (kg) / (TB (m))^2'],
-            ['Kategori_IMT_Kode', 'Kategori IMT', 'Ordinal', '1 = BB Kurang (<18.5); 2 = Normal (18.5-22.9); 3 = BB Lebih (23.0-24.9); 4 = Obesitas I (25.0-29.9); 5 = Obesitas II (>=30.0)'],
-            ['BBI_kg', 'Berat Badan Ideal (kg)', 'Scale', 'Rumus Broca modifikasi'],
-            ['BB_Adjusted_kg', 'Berat Badan Penyesuaian (kg)', 'Scale', 'BBI + 0.25 * (BB Aktual - BBI)'],
-            ['Faktor_Koreksi_BB', 'Faktor Koreksi Target AKG', 'Scale', 'BB Dasar Koreksi / BB Referensi Tabel AKG'],
+            ['Kelompok_Umur_Kode', 'Kelompok Umur', 'Ordinal', '1 = Anak/Remaja (<18 th); 2 = Dewasa Muda (18-39 th); 3 = Dewasa (40-64 th); 4 = Lansia (>=65 th)'],
+            ['Umur_Bulan', 'Umur dalam Bulan', 'Scale', 'Total bulan untuk balita <5 th (0-59); kosong untuk >=5 th'],
+            ['Obesitas_Sentral_Kode', 'Status Obesitas Sentral', 'Nominal', '0 = Normal; 1 = Obesitas Sentral (L > 90 cm, P > 80 cm); kosong untuk <18 th'],
+            ['IMT', 'Indeks Massa Tubuh (kg/m2)', 'Scale', 'BB (kg) / (TB (m))^2; pembulatan 2 desimal untuk tampilan/ekspor'],
+            ['Metode_Klasifikasi_IMT', 'Metode Klasifikasi IMT', 'Nominal', 'asia_pasifik_dewasa (>=18 th, KMK 509/2025 Tabel 3.1); imt_u_who_2007 (5-17 th, IMT/U WHO 2007/Permenkes 2/2020); who_2006_balita (<5 th, BB/U, PB/TB/U, BB/PB/TB WHO 2006/Permenkes 2/2020)'],
+            ['IMT_ZScore', 'Z-score IMT/U', 'Scale', 'Z-score IMT menurut umur (WHO 2007) untuk usia 5-17 th; kosong untuk dewasa/lansia/balita'],
+            ['BB_U_ZScore', 'Z-score BB/U', 'Scale', 'Z-score Berat Badan menurut Umur (WHO 2006/Permenkes 2/2020) untuk balita <5 th; kosong untuk >=5 th'],
+            ['BB_U_Kode', 'Kategori BB/U', 'Ordinal', '1 = Berat Badan Sangat Kurang (<-3 SD); 2 = Berat Badan Kurang (-3 s.d. <-2 SD); 3 = Berat Badan Normal (-2 s.d. +1 SD); 4 = Risiko Berat Badan Lebih (>+1 SD)'],
+            ['TB_U_ZScore', 'Z-score PB/U atau TB/U', 'Scale', 'Z-score Panjang/Tinggi Badan menurut Umur (WHO 2006/Permenkes 2/2020) untuk balita <5 th; PB/U <24 bln, TB/U 24-59 bln'],
+            ['TB_U_Kode', 'Kategori PB/U atau TB/U', 'Ordinal', '1 = Sangat Pendek (<-3 SD); 2 = Pendek (-3 s.d. <-2 SD); 3 = Normal (-2 s.d. +3 SD); 4 = Tinggi (>+3 SD)'],
+            ['BB_TB_ZScore', 'Z-score BB/PB atau BB/TB', 'Scale', 'Z-score Berat Badan menurut Panjang/Tinggi Badan (WHO 2006/Permenkes 2/2020) untuk balita <5 th; BB/PB <24 bln, BB/TB 24-59 bln'],
+            ['BB_TB_Kode', 'Kategori BB/PB atau BB/TB', 'Ordinal', '1 = Gizi Buruk (<-3 SD); 2 = Gizi Kurang (-3 s.d. <-2 SD); 3 = Gizi Baik (-2 s.d. +1 SD); 4 = Risiko Gizi Lebih (>+1 s.d. +2 SD); 5 = Gizi Lebih (>+2 s.d. +3 SD); 6 = Obesitas (>+3 SD)'],
+            ['Kategori_IMT_Kode', 'Kategori IMT atau Status Gizi Balita', 'Ordinal', 'Dewasa (KMK 509/2025 Tabel 3.1): 1 = BB Kurang (<18.5); 2 = Normal (18.5-22.9); 3 = BB Lebih (23.0-24.9); 4 = Obesitas I (25.0-29.9); 5 = Obesitas II (>=30.0). Anak 5-17 th (IMT/U Permenkes 2/2020): 7 = Gizi Buruk (<-3 SD); 8 = Gizi Kurang (-3 s.d. <-2 SD); 9 = Gizi Baik (-2 s.d. <=+1 SD); 10 = Gizi Lebih (>+1 s.d. <=+2 SD); 11 = Obesitas (>+2 SD). Balita <5 th (BB/PB atau BB/TB WHO 2006/Permenkes 2/2020): 12 = Gizi Buruk; 13 = Gizi Kurang; 14 = Gizi Baik; 15 = Risiko Gizi Lebih; 16 = Gizi Lebih; 17 = Obesitas; 6 = Perlu Penilaian (data acuan tidak tersedia)'],
+            ['BBI_kg', 'Berat Badan Ideal (kg)', 'Scale', 'Rumus Broca modifikasi (rumus praktis, bukan ketetapan KMK 509/2025); kosong untuk <18 th'],
+            ['BB_Adjusted_kg', 'Berat Badan Penyesuaian (kg)', 'Scale', 'BBI + 0.25 * (BB Aktual - BBI) (adaptasi praktis; KMK 509/2025 hanya menyebut istilah BB adjusted pada konteks klinis); kosong untuk <18 th'],
+            ['Metode_Koreksi_BB', 'Metode Dasar Koreksi AKG', 'Nominal', 'aktual; bbi_broca; bb_adjusted; berat_badan_aktual_anak; berat_badan_aktual_lansia'],
+            ['Faktor_Koreksi_BB', 'Faktor Koreksi Target AKG', 'Scale', 'Estimasi BB dasar koreksi / BB referensi tabel AKG; bukan target defisit terapi'],
+            ['Indikasi_Terapi_BB_Kode', 'Indikasi Terapi Penurunan BB', 'Nominal', '0 = Tidak; 1 = Ya (IMT >=25 atau IMT 23-27.5 dengan obesitas sentral, usia dewasa/lansia); kosong = tidak berlaku (<18 th)'],
+            ['Target_Terapi_Energi_kkal', 'Estimasi Energi Target Terapi (kkal)', 'Scale', 'Estimasi kebutuhan AKG terkoreksi - 500 kkal/hari bila memenuhi indikasi terapi penurunan BB (KMK 509/2025); bukan target harian umum'],
+            ['RuleOfThumb_Min_kkal', 'Rule-of-Thumb Terapi Minimum (kkal)', 'Scale', '20 kkal/kg BB ideal (IMT 25-30) atau BB adjusted (IMT >30); hanya konteks klinis/rawat inap KMK 509/2025 hal. 73'],
+            ['RuleOfThumb_Max_kkal', 'Rule-of-Thumb Terapi Maksimum (kkal)', 'Scale', '30 kkal/kg BB ideal (IMT 25-30) atau BB adjusted (IMT >30); hanya konteks klinis/rawat inap KMK 509/2025 hal. 73'],
+            ['Target_Energi_kkal', 'Estimasi Target AKG Terkoreksi (kkal)', 'Scale', 'Estimasi kebutuhan AKG terkoreksi BB; bukan target defisit penurunan berat badan'],
             ['Status_Energi_Kode', 'Tingkat Kecukupan Energi', 'Ordinal', '1 = Kurang (<80%); 2 = Cukup (80-110%); 3 = Lebih (>110%)'],
             ['Status_Protein_Kode', 'Tingkat Kecukupan Protein', 'Ordinal', '1 = Kurang (<80%); 2 = Cukup (80-110%); 3 = Lebih (>110%)'],
             ['Status_Lemak_Kode', 'Tingkat Kecukupan Lemak', 'Ordinal', '1 = Kurang (<80%); 2 = Cukup (80-110%); 3 = Lebih (>110%)'],
             ['Status_Karbo_Kode', 'Tingkat Kecukupan Karbohidrat', 'Ordinal', '1 = Kurang (<80%); 2 = Cukup (80-110%); 3 = Lebih (>110%)'],
             ['Persen_Energi_Karbo', 'Proporsi Energi Karbohidrat (%)', 'Scale', 'Anjuran Pedoman Gizi Seimbang: 55-65%'],
             ['Persen_Energi_Protein', 'Proporsi Energi Protein (%)', 'Scale', 'Anjuran Pedoman Gizi Seimbang: 10-15%'],
-            ['Persen_Energi_Lemak', 'Proporsi Energi Lemak (%)', 'Scale', 'Anjuran Pedoman Gizi Seimbang: 20-30%'],
+            ['Persen_Energi_Lemak', 'Proporsi Energi Lemak (%)', 'Scale', 'Anjuran 20-<30%; restriksi terapi obesitas KMK 509/2025: <30% total kalori (30,0% dihitung berlebih)'],
             ['Waktu_Makan_Kode', 'Waktu Makan', 'Nominal', '1 = Pagi; 2 = Siang; 3 = Malam; 4 = Selingan'],
             ['Sumber_Kode', 'Sumber Input Log', 'Nominal', '1 = Manual (Menu Composer); 2 = Scan Foto'],
             ['Rasio_Na_K', 'Rasio Natrium terhadap Kalium', 'Scale', 'Natrium (mg) / Kalium (mg)'],
@@ -279,6 +337,17 @@ class SpssExcelExportService
             ['name' => 'Data_PerLog', 'headers' => $perLogHeaders, 'rows' => $perLogRows],
             ['name' => 'Kamus_Variabel', 'headers' => $codebookHeaders, 'rows' => $codebookRows],
         ]);
+    }
+
+    private function ageGroupCode(?string $group): ?int
+    {
+        return match ($group) {
+            'anak' => 1,
+            'dewasa_muda' => 2,
+            'dewasa' => 3,
+            'lansia' => 4,
+            default => null,
+        };
     }
 
     /**

@@ -2,7 +2,6 @@
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                         <div>
                             <h2 class="font-bold text-slate-900">Riwayat Log Makan Saya</h2>
-                            <p class="text-xs text-slate-500 mt-0.5">Catatan asupan harian yang tersimpan dari Menu Composer dan Scan Makanan.</p>
                         </div>
                         <a x-show="!loadingLogs && myLogs.length > 0"
                            href="/api/menu/logs/export-xlsx"

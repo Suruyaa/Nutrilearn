@@ -125,7 +125,7 @@
                                 </div>
 
                                 <template x-if="menuItems.length === 0">
-                                    <p class="text-sm text-slate-400 text-center py-8">Belum ada bahan makanan dipilih. Cari bahan di atas atau gunakan fitur Scan Makanan.</p>
+                                    <p class="text-sm text-slate-400 text-center py-8">Belum ada bahan makanan dipilih.</p>
                                 </template>
 
                                 <div class="space-y-2">
@@ -150,7 +150,6 @@
                                 <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
                                     <div>
                                         <h2 class="font-bold text-slate-900">Proporsi Energi Makronutrien</h2>
-                                        <p class="text-[11px] text-slate-500 mt-0.5">Persentase asupan terhadap Pedoman Gizi Seimbang</p>
                                     </div>
 
                                     <div>
@@ -170,7 +169,7 @@
                                         <div class="py-2.5 flex items-center justify-between gap-2">
                                             <div>
                                                 <div class="font-bold text-slate-800">Karbohidrat <span class="text-amber-600" x-text="`${calcResult.macro_energy_percent?.karbohidrat_pct ?? 0}%`"></span></div>
-                                                <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.karbohidrat_g} g (${calcResult.akg_evaluation?.percentages?.karbohidrat_g ?? 0}% AKG) • Anjuran 55-65%`"></div>
+                                                <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.karbohidrat_g} g • ${calcResult.akg_evaluation?.percentages?.karbohidrat_g ?? 0}% AKG`"></div>
                                             </div>
                                             <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0"
                                                   :class="macroBadgeClass(calcResult.macro_balance?.karbohidrat?.tone)"
@@ -179,7 +178,7 @@
                                         <div class="py-2.5 flex items-center justify-between gap-2">
                                             <div>
                                                 <div class="font-bold text-slate-800">Protein <span class="text-[#059669]" x-text="`${calcResult.macro_energy_percent?.protein_pct ?? 0}%`"></span></div>
-                                                <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.protein_total_g} g (${calcResult.akg_evaluation?.percentages?.protein_total_g ?? 0}% AKG) • Anjuran 10-15%`"></div>
+                                                <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.protein_total_g} g • ${calcResult.akg_evaluation?.percentages?.protein_total_g ?? 0}% AKG`"></div>
                                             </div>
                                             <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0"
                                                   :class="macroBadgeClass(calcResult.macro_balance?.protein?.tone)"
@@ -188,7 +187,7 @@
                                         <div class="py-2.5 flex items-center justify-between gap-2">
                                             <div>
                                                 <div class="font-bold text-slate-800">Lemak <span class="text-[#6D28D9]" x-text="`${calcResult.macro_energy_percent?.lemak_pct ?? 0}%`"></span></div>
-                                                <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.lemak_g} g (${calcResult.akg_evaluation?.percentages?.lemak_g ?? 0}% AKG) • Anjuran 20-30%`"></div>
+                                                <div class="text-[11px] text-slate-500" x-text="`${calcResult.totals.lemak_g} g • ${calcResult.akg_evaluation?.percentages?.lemak_g ?? 0}% AKG`"></div>
                                             </div>
                                             <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0"
                                                   :class="macroBadgeClass(calcResult.macro_balance?.lemak?.tone)"
@@ -226,7 +225,6 @@
 
                                 <template x-if="!calcResult && !calculatingMenu">
                                     <div class="space-y-3">
-                                        <p class="text-xs text-slate-500">Target harian gizi mikro sesuai profil AKG terpilih:</p>
                                         <template x-if="selectedAkg()">
                                             <div class="grid grid-cols-2 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 tabular-nums">
                                                 <div><span class="text-slate-500 block">Serat</span><strong class="text-slate-800" x-text="`${Number(selectedAkg().serat_g || 0)} g`"></strong></div>
@@ -235,7 +233,6 @@
                                                 <div><span class="text-slate-500 block">Vitamin C</span><strong class="text-slate-800" x-text="`${Number(selectedAkg().vit_c_mg || 0)} mg`"></strong></div>
                                             </div>
                                         </template>
-                                        <p class="text-xs text-slate-400 text-center pt-1">Tambahkan minimal 1 bahan makanan untuk melihat rincian gizi mikro dan peringatan klinis.</p>
                                     </div>
                                 </template>
 

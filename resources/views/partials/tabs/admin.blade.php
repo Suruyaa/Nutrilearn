@@ -1,7 +1,7 @@
                 <section x-show="tab === 'admin'" class="space-y-5" style="display: none;">
                     <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
                         <h2 class="font-bold text-slate-900 mb-1">Daftarkan Email Dosen / Admin</h2>
-                        <p class="text-xs text-slate-500 mb-4">Pre-register email kampus agar saat login pertama kali lewat Google langsung mendapatkan peran yang sesuai.</p>
+                        <p class="text-xs text-slate-500 mb-4">Daftarkan email kampus sebelum login pertama.</p>
                         <form @submit.prevent="addCampusUser()" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                             <div class="sm:col-span-3">
                                 <label class="block text-xs font-medium text-slate-600 mb-1">Nama</label>
@@ -30,7 +30,7 @@
 
                     <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
                     <h2 class="font-bold text-slate-900 mb-1">Manajemen Akun & Pemakaian Harian</h2>
-                    <p class="text-xs text-slate-500 mb-4">Kelola peran pengguna (Mahasiswa, Dosen, Admin) dan pantau kuota harian.</p>
+                    <p class="text-xs text-slate-500 mb-4">Kelola peran pengguna dan kuota harian.</p>
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm text-left">
                             <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-y border-slate-200">

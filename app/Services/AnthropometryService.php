@@ -7,89 +7,219 @@ use App\Models\User;
 
 class AnthropometryService
 {
+    private static ?array $imtUReference = null;
+    private static ?array $balitaReference = null;
+
     public function evaluate(?User $user, ?AkgStandard $akg = null): array
     {
+        $umur = $user?->umur_tahun !== null ? (int) $user->umur_tahun : null;
+        $umurBulan = null;
+        $umurBulanRaw = $user?->umur_bulan !== null ? (int) $user->umur_bulan : null;
+        if ($umur === null && $umurBulanRaw !== null) {
+            $umur = intdiv(max(0, min(59, $umurBulanRaw)), 12);
+        }
+        if ($umur !== null && $umur < 5) {
+            $umurBulan = $umurBulanRaw !== null
+                ? max(0, min(59, $umurBulanRaw))
+                : max(0, min(59, $umur * 12));
+        }
+        $kelompokUmur = $this->resolveAgeGroup($umur);
+        $labelKelompokUmur = $this->ageGroupLabel($kelompokUmur);
+        $akgRefBb = ($akg && $akg->berat_badan_kg && (float) $akg->berat_badan_kg > 0)
+            ? (float) $akg->berat_badan_kg
+            : null;
+
         if (!$user || !$user->berat_badan_kg || !$user->tinggi_badan_cm) {
             return [
                 'has_profile' => false,
                 'jenis_kelamin' => $user?->jenis_kelamin,
                 'jenis_kelamin_kode' => $user?->jenis_kelamin === 'L' ? 1 : ($user?->jenis_kelamin === 'P' ? 2 : null),
-                'umur_tahun' => $user?->umur_tahun,
+                'umur_tahun' => $umur,
+                'umur_bulan' => $umurBulan,
+                'umur_kelompok' => $kelompokUmur,
+                'umur_kelompok_label' => $labelKelompokUmur,
                 'berat_badan_kg' => $user?->berat_badan_kg ? (float) $user->berat_badan_kg : null,
                 'tinggi_badan_cm' => $user?->tinggi_badan_cm ? (float) $user->tinggi_badan_cm : null,
                 'lingkar_pinggang_cm' => $user?->lingkar_pinggang_cm ? (float) $user->lingkar_pinggang_cm : null,
                 'obesitas_sentral' => null,
                 'obesitas_sentral_kode' => null,
                 'imt' => null,
+                'imt_mentah' => null,
                 'imt_kategori' => null,
                 'imt_kode' => null,
+                'imt_z_score' => null,
+                'metode_klasifikasi' => null,
+                'klasifikasi_imt_berlaku' => null,
+                'klasifikasi_dewasa_berlaku' => null,
+                'klasifikasi_balita_berlaku' => null,
+                'status_balita' => null,
                 'risiko_komorbid' => null,
                 'imt_badge_tone' => null,
+                'catatan_usia' => $this->ageNote($kelompokUmur, $umur),
                 'bbi_kg' => null,
                 'bb_adjusted_kg' => null,
-                'akg_ref_bb_kg' => $akg?->berat_badan_kg ? (float) $akg->berat_badan_kg : null,
+                'akg_ref_bb_kg' => $akgRefBb,
                 'bb_dasar_koreksi_kg' => null,
                 'correction_factor' => 1.0,
+                'koreksi_metode' => null,
+                'koreksi_label' => null,
+                'estimasi_energi_akg_kkal' => null,
+                'target_terapi' => $this->emptyTherapyTarget(),
             ];
         }
 
         $gender = $user->jenis_kelamin === 'P' ? 'P' : 'L';
-        $umur = $user->umur_tahun ? (int) $user->umur_tahun : null;
         $bb = (float) $user->berat_badan_kg;
         $tb = (float) $user->tinggi_badan_cm;
         $lp = $user->lingkar_pinggang_cm !== null ? (float) $user->lingkar_pinggang_cm : null;
 
+        $isChild = $kelompokUmur === 'anak';
+        $isElderly = $kelompokUmur === 'lansia';
+        $isBalita = $isChild && $umur !== null && $umur < 5 && $umurBulan !== null;
+
         $tbMeter = $tb / 100.0;
-        $imt = $tbMeter > 0 ? round($bb / ($tbMeter * $tbMeter), 2) : 0.0;
+        $imtMentah = $tbMeter > 0 ? $bb / ($tbMeter * $tbMeter) : 0.0;
+        $imt = round($imtMentah, 2);
 
-        [$kategori, $kode, $risiko, $tone] = $this->classifyImt($imt);
+        $imtZScore = null;
+        $metodeKlasifikasi = null;
+        $klasifikasiBerlaku = true;
+        $klasifikasiDewasaBerlaku = !$isChild;
+        $klasifikasiBalitaBerlaku = false;
+        $statusBalita = null;
 
-        $akgRefBb = ($akg && $akg->berat_badan_kg && (float) $akg->berat_badan_kg > 0)
-            ? (float) $akg->berat_badan_kg
-            : null;
-
-        $bbi = $this->calculateBbi($gender, $tb, $akgRefBb ?? $bb);
-        $bbAdjusted = round($bbi + 0.25 * ($bb - $bbi), 2);
-
-        // Normal BMI uses actual weight; obesity II uses adjusted weight; other non-normal tiers use ideal weight.
-        if ($imt >= 18.5 && $imt < 23.0) {
-            $bbDasar = $bb;
-        } elseif ($imt >= 30.0) {
-            $bbDasar = $bbAdjusted;
+        if ($isChild) {
+            if ($isBalita) {
+                $statusBalita = $this->classifyBalita($gender, (int) $umurBulan, $bb, $tb);
+                if ($statusBalita !== null) {
+                    $bbTb = $statusBalita['bb_tb'];
+                    $kategori = $bbTb['kategori'];
+                    $kode = $bbTb['kode'] + 11;
+                    $risiko = 'Tidak dinilai dengan IMT';
+                    $tone = $bbTb['tone'];
+                    $metodeKlasifikasi = 'who_2006_balita';
+                    $klasifikasiBerlaku = false;
+                    $klasifikasiBalitaBerlaku = true;
+                } else {
+                    [$kategori, $kode, $risiko, $tone] = ['Perlu Penilaian', 6, 'Data di luar rentang acuan WHO 2006', 'slate'];
+                    $metodeKlasifikasi = 'belum_tersedia';
+                    $klasifikasiBerlaku = false;
+                }
+            } else {
+                $imtU = $this->classifyImtU($gender, (int) $umur, $imtMentah);
+                if ($imtU !== null) {
+                    $kategori = $imtU['kategori'];
+                    $kode = $imtU['kode'];
+                    $risiko = $imtU['risiko'];
+                    $tone = $imtU['tone'];
+                    $imtZScore = $imtU['z_score'];
+                    $metodeKlasifikasi = 'imt_u_who_2007';
+                } else {
+                    // Usia <5 tahun belum tercakup IMT/U; perlu indeks BB/U, TB/U, BB/TB.
+                    [$kategori, $kode, $risiko, $tone] = ['Perlu Penilaian', 6, 'Gunakan BB/U, TB/U, BB/TB', 'slate'];
+                    $metodeKlasifikasi = 'belum_tersedia';
+                    $klasifikasiBerlaku = false;
+                }
+            }
         } else {
-            $bbDasar = $bbi;
+            [$kategori, $kode, $risiko, $tone] = $this->classifyImt($imtMentah);
+            $metodeKlasifikasi = 'asia_pasifik_dewasa';
         }
 
-        $factor = $akgRefBb ? round($bbDasar / $akgRefBb, 4) : 1.0;
+        if ($isChild) {
+            // Rumus Broca dan BB Adjusted tidak digunakan untuk anak/remaja.
+            $bbi = null;
+            $bbAdjusted = null;
+            $bbDasar = $bb;
+            $koreksiMetode = 'berat_badan_aktual_anak';
+            $koreksiLabel = 'Berat Badan Aktual';
+            $factor = $akgRefBb ? round($bbDasar / $akgRefBb, 4) : 1.0;
+        } else {
+            $bbi = $this->calculateBbi($gender, $tb, $akgRefBb ?? $bb);
+            $bbAdjusted = round($bbi + 0.25 * ($bb - $bbi), 2);
+
+            // Estimasi kebutuhan AKG terkoreksi BB (bukan target defisit terapi).
+            if ($imtMentah >= 18.5 && $imtMentah < 23.0) {
+                $bbDasar = $bb;
+                $koreksiMetode = 'berat_badan_aktual';
+                $koreksiLabel = 'Berat Badan Aktual';
+            } elseif ($imtMentah >= 30.0) {
+                $bbDasar = $bbAdjusted;
+                $koreksiMetode = 'bb_adjusted';
+                $koreksiLabel = 'Berat Badan Penyesuaian';
+            } elseif ($isElderly && $imtMentah >= 23.0 && $imtMentah < 25.0) {
+                // Pada lansia IMT optimal sedikit lebih tinggi; jangan turunkan ke BBI pada 23-24,9.
+                $bbDasar = $bb;
+                $koreksiMetode = 'berat_badan_aktual_lansia';
+                $koreksiLabel = 'Berat Badan Aktual';
+            } else {
+                $bbDasar = $bbi;
+                $koreksiMetode = 'bbi_broca';
+                $koreksiLabel = 'Berat Badan Ideal';
+            }
+
+            $factor = $akgRefBb ? round($bbDasar / $akgRefBb, 4) : 1.0;
+        }
 
         $obesitasSentral = null;
         $obesitasSentralKode = null;
-        if ($lp !== null && $lp > 0) {
+        if (!$isChild && $lp !== null && $lp > 0) {
             $limit = $gender === 'L' ? 90.0 : 80.0;
             $obesitasSentral = $lp > $limit;
             $obesitasSentralKode = $obesitasSentral ? 1 : 0;
         }
+
+        $estimasiEnergiAkg = ($akg && $akg->energi_kkal)
+            ? round((float) $akg->energi_kkal * $factor, 1)
+            : null;
+
+        $targetTerapi = $this->buildTherapyTarget(
+            $isChild,
+            $isElderly,
+            $imtMentah,
+            $obesitasSentral,
+            $bb,
+            $bbi,
+            $bbAdjusted,
+            $estimasiEnergiAkg,
+            $isChild ? $kategori : null
+        );
 
         return [
             'has_profile' => true,
             'jenis_kelamin' => $gender,
             'jenis_kelamin_kode' => $gender === 'L' ? 1 : 2,
             'umur_tahun' => $umur,
+            'umur_bulan' => $umurBulan,
+            'umur_kelompok' => $kelompokUmur,
+            'umur_kelompok_label' => $labelKelompokUmur,
             'berat_badan_kg' => round($bb, 2),
             'tinggi_badan_cm' => round($tb, 2),
             'lingkar_pinggang_cm' => $lp !== null ? round($lp, 2) : null,
             'obesitas_sentral' => $obesitasSentral,
             'obesitas_sentral_kode' => $obesitasSentralKode,
             'imt' => $imt,
+            'imt_mentah' => round($imtMentah, 4),
             'imt_kategori' => $kategori,
             'imt_kode' => $kode,
+            'imt_z_score' => $imtZScore,
+            'metode_klasifikasi' => $metodeKlasifikasi,
+            'klasifikasi_imt_berlaku' => $klasifikasiBerlaku,
+            'klasifikasi_dewasa_berlaku' => $klasifikasiDewasaBerlaku,
+            'klasifikasi_balita_berlaku' => $klasifikasiBalitaBerlaku,
+            'status_balita' => $statusBalita,
             'risiko_komorbid' => $risiko,
             'imt_badge_tone' => $tone,
+            'catatan_usia' => $this->ageNote($kelompokUmur, $umur),
             'bbi_kg' => $bbi,
             'bb_adjusted_kg' => $bbAdjusted,
             'akg_ref_bb_kg' => $akgRefBb,
             'bb_dasar_koreksi_kg' => round($bbDasar, 2),
             'correction_factor' => $factor,
+            'koreksi_metode' => $koreksiMetode,
+            'koreksi_label' => $koreksiLabel,
+            'estimasi_energi_akg_kkal' => $estimasiEnergiAkg,
+            'target_terapi' => $targetTerapi,
         ];
     }
 
@@ -114,6 +244,298 @@ class AnthropometryService
         return ['Obesitas II', 5, 'Berat', 'rose'];
     }
 
+    /**
+     * Klasifikasi IMT/U anak usia 5-17 tahun memakai LMS WHO 2007 (Permenkes 2/2020).
+     *
+     * @return array{kategori: string, kode: int, risiko: string, tone: string, z_score: float}|null
+     */
+    public function classifyImtU(string $gender, int $umurTahun, float $imtMentah): ?array
+    {
+        if ($umurTahun < 5 || $umurTahun >= 18 || $imtMentah <= 0) {
+            return null;
+        }
+
+        $month = max(61, min(228, $umurTahun * 12));
+        $ref = $this->imtUReference()[$gender === 'P' ? 'P' : 'L'][(string) $month] ?? null;
+        if ($ref === null) {
+            return null;
+        }
+
+        [$l, $m, $s] = $ref;
+        $rawZ = $this->lmsZScore($imtMentah, $l, $m, $s);
+        $z = round($rawZ, 2);
+
+        if ($rawZ < -3.0) {
+            return ['kategori' => 'Gizi Buruk', 'kode' => 7, 'risiko' => 'Sangat tinggi', 'tone' => 'rose', 'z_score' => $z];
+        }
+        if ($rawZ < -2.0) {
+            return ['kategori' => 'Gizi Kurang', 'kode' => 8, 'risiko' => 'Meningkat', 'tone' => 'sky', 'z_score' => $z];
+        }
+        if ($rawZ <= 1.0) {
+            return ['kategori' => 'Gizi Baik', 'kode' => 9, 'risiko' => 'Rendah', 'tone' => 'emerald', 'z_score' => $z];
+        }
+        if ($rawZ <= 2.0) {
+            return ['kategori' => 'Gizi Lebih', 'kode' => 10, 'risiko' => 'Meningkat', 'tone' => 'amber', 'z_score' => $z];
+        }
+
+        return ['kategori' => 'Obesitas', 'kode' => 11, 'risiko' => 'Tinggi', 'tone' => 'rose', 'z_score' => $z];
+    }
+
+    /**
+     * Klasifikasi balita <5 tahun memakai LMS WHO 2006 (Permenkes 2/2020):
+     * BB/U, PB/U atau TB/U, dan BB/PB atau BB/TB.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function classifyBalita(string $gender, int $umurBulan, float $beratKg, float $tinggiCm): ?array
+    {
+        if ($umurBulan < 0 || $umurBulan >= 60 || $beratKg <= 0 || $tinggiCm <= 0) {
+            return null;
+        }
+
+        $ref = $this->balitaReference()[$gender === 'P' ? 'P' : 'L'] ?? null;
+        if (!is_array($ref) || $ref === []) {
+            return null;
+        }
+
+        $wfa = $ref['wfa'][(string) $umurBulan] ?? null;
+        $lhfaTable = $umurBulan < 24 ? 'lhfa_0_2' : 'lhfa_2_5';
+        $lhfa = $ref[$lhfaTable][(string) $umurBulan] ?? null;
+        $wflTableKey = $umurBulan < 24 ? 'wfl' : 'wfh';
+        $wfl = $ref[$wflTableKey] ?? null;
+
+        if (!$wfa || !$lhfa || !is_array($wfl)) {
+            return null;
+        }
+
+        $zBbU = $this->lmsZScore($beratKg, $wfa[0], $wfa[1], $wfa[2]);
+        $zTbU = $this->lmsZScore($tinggiCm, $lhfa[0], $lhfa[1], $lhfa[2]);
+        $zBbTb = $this->zScoreFromCmTable($wfl, $tinggiCm, $beratKg);
+        if ($zBbTb === null) {
+            return null;
+        }
+
+        return [
+            'metode' => 'who_2006_balita',
+            'umur_bulan' => $umurBulan,
+            'label_tb_u' => $umurBulan < 24 ? 'PB/U' : 'TB/U',
+            'label_bb_tb' => $umurBulan < 24 ? 'BB/PB' : 'BB/TB',
+            'bb_u' => $this->classifyBbU($zBbU),
+            'tb_u' => $this->classifyTbU($zTbU),
+            'bb_tb' => $this->classifyBbTb($zBbTb),
+        ];
+    }
+
+    /**
+     * @return array{kategori: string, kode: int, tone: string, z_score: float}
+     */
+    private function classifyBbU(float $rawZ): array
+    {
+        $z = round($rawZ, 2);
+        if ($rawZ < -3.0) {
+            return ['kategori' => 'Berat Badan Sangat Kurang', 'kode' => 1, 'tone' => 'rose', 'z_score' => $z];
+        }
+        if ($rawZ < -2.0) {
+            return ['kategori' => 'Berat Badan Kurang', 'kode' => 2, 'tone' => 'sky', 'z_score' => $z];
+        }
+        if ($rawZ <= 1.0) {
+            return ['kategori' => 'Berat Badan Normal', 'kode' => 3, 'tone' => 'emerald', 'z_score' => $z];
+        }
+
+        return ['kategori' => 'Risiko Berat Badan Lebih', 'kode' => 4, 'tone' => 'amber', 'z_score' => $z];
+    }
+
+    /**
+     * @return array{kategori: string, kode: int, tone: string, z_score: float}
+     */
+    private function classifyTbU(float $rawZ): array
+    {
+        $z = round($rawZ, 2);
+        if ($rawZ < -3.0) {
+            return ['kategori' => 'Sangat Pendek', 'kode' => 1, 'tone' => 'rose', 'z_score' => $z];
+        }
+        if ($rawZ < -2.0) {
+            return ['kategori' => 'Pendek', 'kode' => 2, 'tone' => 'sky', 'z_score' => $z];
+        }
+        if ($rawZ <= 3.0) {
+            return ['kategori' => 'Normal', 'kode' => 3, 'tone' => 'emerald', 'z_score' => $z];
+        }
+
+        return ['kategori' => 'Tinggi', 'kode' => 4, 'tone' => 'amber', 'z_score' => $z];
+    }
+
+    /**
+     * @return array{kategori: string, kode: int, tone: string, z_score: float}
+     */
+    private function classifyBbTb(float $rawZ): array
+    {
+        $z = round($rawZ, 2);
+        if ($rawZ < -3.0) {
+            return ['kategori' => 'Gizi Buruk', 'kode' => 1, 'tone' => 'rose', 'z_score' => $z];
+        }
+        if ($rawZ < -2.0) {
+            return ['kategori' => 'Gizi Kurang', 'kode' => 2, 'tone' => 'sky', 'z_score' => $z];
+        }
+        if ($rawZ <= 1.0) {
+            return ['kategori' => 'Gizi Baik', 'kode' => 3, 'tone' => 'emerald', 'z_score' => $z];
+        }
+        if ($rawZ <= 2.0) {
+            return ['kategori' => 'Risiko Gizi Lebih', 'kode' => 4, 'tone' => 'amber', 'z_score' => $z];
+        }
+        if ($rawZ <= 3.0) {
+            return ['kategori' => 'Gizi Lebih', 'kode' => 5, 'tone' => 'orange', 'z_score' => $z];
+        }
+
+        return ['kategori' => 'Obesitas', 'kode' => 6, 'tone' => 'rose', 'z_score' => $z];
+    }
+
+    private function zScoreFromCmTable(array $table, float $tinggiCm, float $beratKg): ?float
+    {
+        if ($table === []) {
+            return null;
+        }
+
+        $min = null;
+        $max = null;
+        foreach (array_keys($table) as $key) {
+            $v = (float) $key;
+            $min = $min === null ? $v : min($min, $v);
+            $max = $max === null ? $v : max($max, $v);
+        }
+        if ($min === null || $max === null) {
+            return null;
+        }
+        if ($tinggiCm < $min || $tinggiCm > $max) {
+            return null;
+        }
+
+        $c = $tinggiCm;
+        $low = floor($c * 2.0) / 2.0;
+        $high = min($max, $low + 0.5);
+        $keyAt = static fn (float $v): string => abs($v - round($v)) < 1e-9
+            ? (string) (int) round($v)
+            : number_format($v, 1, '.', '');
+
+        $lowRef = $table[$keyAt($low)] ?? null;
+        if ($lowRef === null) {
+            return null;
+        }
+        $zLow = $this->lmsZScore($beratKg, $lowRef[0], $lowRef[1], $lowRef[2]);
+        if ($high <= $low) {
+            return $zLow;
+        }
+
+        $highRef = $table[$keyAt($high)] ?? null;
+        if ($highRef === null) {
+            return $zLow;
+        }
+        $zHigh = $this->lmsZScore($beratKg, $highRef[0], $highRef[1], $highRef[2]);
+        $ratio = ($c - $low) / ($high - $low);
+
+        return $zLow + ($zHigh - $zLow) * $ratio;
+    }
+
+    private function lmsZScore(float $x, float $l, float $m, float $s): float
+    {
+        if (abs($l) < 1e-10) {
+            $z = log($x / $m) / $s;
+        } else {
+            $z = (pow($x / $m, $l) - 1.0) / ($l * $s);
+        }
+
+        if ($z > 3.0) {
+            $sd2 = $this->lmsValue($l, $m, $s, 2.0);
+            $sd3 = $this->lmsValue($l, $m, $s, 3.0);
+            if ($sd3 > $sd2) {
+                $z = 3.0 + ($x - $sd3) / ($sd3 - $sd2);
+            }
+        } elseif ($z < -3.0) {
+            $sd2Neg = $this->lmsValue($l, $m, $s, -2.0);
+            $sd3Neg = $this->lmsValue($l, $m, $s, -3.0);
+            if ($sd2Neg > $sd3Neg) {
+                $z = -3.0 - ($sd3Neg - $x) / ($sd2Neg - $sd3Neg);
+            }
+        }
+
+        return $z;
+    }
+
+    private function lmsValue(float $l, float $m, float $s, float $z): float
+    {
+        if (abs($l) < 1e-10) {
+            return $m * exp($s * $z);
+        }
+
+        return $m * pow(1.0 + $l * $s * $z, 1.0 / $l);
+    }
+
+    private function imtUReference(): array
+    {
+        if (self::$imtUReference === null) {
+            $path = resource_path('data/imt_u_who_2007.json');
+            $decoded = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+            self::$imtUReference = is_array($decoded) ? $decoded : ['L' => [], 'P' => []];
+        }
+
+        return self::$imtUReference;
+    }
+
+    private function balitaReference(): array
+    {
+        if (self::$balitaReference === null) {
+            $path = resource_path('data/balita_who_2006.json');
+            $decoded = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+            self::$balitaReference = is_array($decoded) ? $decoded : ['L' => [], 'P' => []];
+        }
+
+        return self::$balitaReference;
+    }
+
+    public function resolveAgeGroup(?int $umur): ?string
+    {
+        if ($umur === null) {
+            return null;
+        }
+        if ($umur < 18) {
+            return 'anak';
+        }
+        if ($umur <= 39) {
+            return 'dewasa_muda';
+        }
+        if ($umur <= 64) {
+            return 'dewasa';
+        }
+
+        return 'lansia';
+    }
+
+    public function ageGroupLabel(?string $group): ?string
+    {
+        return match ($group) {
+            'anak' => 'Anak/Remaja (<18 tahun)',
+            'dewasa_muda' => 'Dewasa Muda (18-39 tahun)',
+            'dewasa' => 'Dewasa (40-64 tahun)',
+            'lansia' => 'Lansia (>=65 tahun)',
+            default => null,
+        };
+    }
+
+    public function ageNote(?string $group, ?int $umur = null): ?string
+    {
+        if ($group === 'anak') {
+            if ($umur !== null && $umur < 5) {
+                return 'Anak di bawah 5 tahun dinilai dengan BB/U, PB/U atau TB/U, dan BB/PB atau BB/TB.';
+            }
+
+            return 'Status gizi anak memakai IMT/U sesuai umur dan jenis kelamin.';
+        }
+
+        return match ($group) {
+            'lansia' => 'Usia 65 tahun ke atas: IMT normal bisa sedikit lebih tinggi. Target penurunan BB perlu hati-hati.',
+            default => null,
+        };
+    }
+
     public function calculateBbi(string $gender, float $tinggiCm, float $fallbackKg): float
     {
         if ($tinggiCm <= 100.0) {
@@ -126,14 +548,24 @@ class AnthropometryService
         return round(max(10.0, $bbi), 2);
     }
 
-    public function resolveAkgForDemographics(string $jenisKelamin, int $umurTahun): ?AkgStandard
+    public function resolveAkgForDemographics(string $jenisKelamin, int $umurTahun, ?int $umurBulan = null): ?AkgStandard
     {
         if ($umurTahun <= 9) {
-            $group = match (true) {
-                $umurTahun <= 3 => '1 - 3 tahun',
-                $umurTahun <= 6 => '4 - 6 tahun',
-                default => '7 - 9 tahun',
-            };
+            if ($umurBulan !== null && $umurBulan >= 0) {
+                $group = match (true) {
+                    $umurBulan <= 5 => '0 - 5 bulan',
+                    $umurBulan <= 11 => '6 - 11 bulan',
+                    $umurBulan <= 35 => '1 - 3 tahun',
+                    $umurBulan <= 71 => '4 - 6 tahun',
+                    default => '7 - 9 tahun',
+                };
+            } else {
+                $group = match (true) {
+                    $umurTahun <= 3 => '1 - 3 tahun',
+                    $umurTahun <= 6 => '4 - 6 tahun',
+                    default => '7 - 9 tahun',
+                };
+            }
 
             return AkgStandard::where('kategori', 'Bayi / Anak')
                 ->where('kelompok_umur', $group)
@@ -175,9 +607,9 @@ class AnthropometryService
     public function evaluateMacroDistribution(array $macroEnergyPercent): array
     {
         $specs = [
-            'karbohidrat' => ['pct' => (float) ($macroEnergyPercent['karbohidrat_pct'] ?? 0), 'min' => 55.0, 'max' => 65.0, 'range' => '55-65%'],
-            'protein' => ['pct' => (float) ($macroEnergyPercent['protein_pct'] ?? 0), 'min' => 10.0, 'max' => 15.0, 'range' => '10-15%'],
-            'lemak' => ['pct' => (float) ($macroEnergyPercent['lemak_pct'] ?? 0), 'min' => 20.0, 'max' => 30.0, 'range' => '20-30%'],
+            'karbohidrat' => ['pct' => (float) ($macroEnergyPercent['karbohidrat_pct'] ?? 0), 'min' => 55.0, 'max' => 65.0, 'range' => '55-65%', 'strict_max' => false],
+            'protein' => ['pct' => (float) ($macroEnergyPercent['protein_pct'] ?? 0), 'min' => 10.0, 'max' => 15.0, 'range' => '10-15%', 'strict_max' => false],
+            'lemak' => ['pct' => (float) ($macroEnergyPercent['lemak_pct'] ?? 0), 'min' => 20.0, 'max' => 30.0, 'range' => '20-<30%', 'strict_max' => true],
         ];
 
         $result = [];
@@ -189,7 +621,7 @@ class AnthropometryService
             } elseif ($pct < $s['min']) {
                 $status = 'Kurang';
                 $tone = 'sky';
-            } elseif ($pct > $s['max']) {
+            } elseif ($pct > $s['max'] || ($s['strict_max'] && $pct >= $s['max'])) {
                 $status = 'Berlebih';
                 $tone = 'amber';
             } else {
@@ -206,5 +638,105 @@ class AnthropometryService
         }
 
         return $result;
+    }
+
+    private function emptyTherapyTarget(): array
+    {
+        return [
+            'berlaku' => false,
+            'indikasi_penurunan_bb' => false,
+            'alasan' => 'Data antropometri belum lengkap.',
+            'defisit_kkal_per_hari' => null,
+            'lemak_maks_persen' => null,
+            'target_turun_bb_persen_6bulan' => null,
+            'target_turun_bb_kg_6bulan' => null,
+            'laju_penurunan_kg_per_minggu' => null,
+            'estimasi_energi_kkal' => null,
+            'rule_of_thumb' => null,
+            'catatan' => null,
+        ];
+    }
+
+    private function buildTherapyTarget(
+        bool $isChild,
+        bool $isElderly,
+        float $imtMentah,
+        ?bool $obesitasSentral,
+        float $bb,
+        ?float $bbi,
+        ?float $bbAdjusted,
+        ?float $estimasiEnergiAkg,
+        ?string $anakKategori = null
+    ): array {
+        $base = [
+            'berlaku' => false,
+            'indikasi_penurunan_bb' => false,
+            'alasan' => '',
+            'defisit_kkal_per_hari' => 500,
+            'lemak_maks_persen' => 30,
+            'target_turun_bb_persen_6bulan' => [5, 10],
+            'target_turun_bb_kg_6bulan' => [
+                'min' => round($bb * 0.05, 2),
+                'max' => round($bb * 0.10, 2),
+            ],
+            'laju_penurunan_kg_per_minggu' => [0.5, 1.0],
+            'estimasi_energi_kkal' => null,
+            'rule_of_thumb' => null,
+            'catatan' => 'Target terapi ditampilkan terpisah dari estimasi kebutuhan AKG.',
+        ];
+
+        if ($isChild) {
+            $base['defisit_kkal_per_hari'] = null;
+            $base['lemak_maks_persen'] = null;
+            $base['target_turun_bb_persen_6bulan'] = null;
+            $base['target_turun_bb_kg_6bulan'] = null;
+            $base['laju_penurunan_kg_per_minggu'] = null;
+            $base['alasan'] = in_array($anakKategori, ['Gizi Lebih', 'Obesitas'], true)
+                ? 'Perlu pendampingan tenaga kesehatan. Target defisit kalori dewasa tidak dipakai pada anak.'
+                : 'Fokus pada pemantauan tumbuh kembang anak.';
+            $base['catatan'] = 'Jangan pakai target defisit dewasa pada anak tanpa evaluasi tenaga kesehatan.';
+
+            return $base;
+        }
+
+        $indikasi = false;
+        if ($imtMentah >= 25.0) {
+            $indikasi = true;
+            $base['alasan'] = 'IMT 25 ke atas: perlu terapi penurunan berat badan.';
+        } elseif ($imtMentah >= 23.0 && $imtMentah < 27.5 && $obesitasSentral === true) {
+            $indikasi = true;
+            $base['alasan'] = 'IMT 23–27,5 dengan obesitas sentral: perlu terapi penurunan berat badan.';
+        } elseif ($imtMentah >= 23.0 && $imtMentah < 27.5) {
+            $base['alasan'] = 'Belum ada obesitas sentral. Periksa penyakit penyerta lain bila perlu.';
+        } else {
+            $base['alasan'] = 'Tidak perlu terapi penurunan berat badan rutin.';
+        }
+
+        $base['berlaku'] = $indikasi;
+        $base['indikasi_penurunan_bb'] = $indikasi;
+
+        if ($indikasi && $estimasiEnergiAkg !== null) {
+            $base['estimasi_energi_kkal'] = round(max(0.0, $estimasiEnergiAkg - 500.0), 1);
+        }
+
+        if ($imtMentah >= 25.0) {
+            $useAdjusted = $imtMentah > 30.0;
+            $dasarBb = $useAdjusted ? $bbAdjusted : $bbi;
+            if ($dasarBb !== null) {
+                $base['rule_of_thumb'] = [
+                    'dasar' => $useAdjusted ? 'BB adjusted' : 'BB ideal',
+                    'bb_dasar_kg' => round($dasarBb, 2),
+                    'min_kkal' => round($dasarBb * 20.0, 1),
+                    'max_kkal' => round($dasarBb * 30.0, 1),
+                    'keterangan' => 'Rule-of-thumb 20-30 kkal/kg BB ideal (IMT 25-30) atau BB adjusted (IMT >30) hanya untuk konteks klinis/rawat inap sesuai KMK 509/2025 hal. 73, bukan target harian umum.',
+                ];
+            }
+        }
+
+        if ($isElderly) {
+            $base['catatan'] .= ' Pada lansia, penurunan BB harus lebih hati-hati.';
+        }
+
+        return $base;
     }
 }

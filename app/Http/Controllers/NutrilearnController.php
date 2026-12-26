@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class NutrilearnController extends Controller
@@ -119,21 +120,36 @@ class NutrilearnController extends Controller
     {
         $validated = $request->validate([
             'jenis_kelamin' => 'required|in:L,P',
-            'umur_tahun' => 'required|integer|min:1|max:120',
-            'berat_badan_kg' => 'required|numeric|min:5|max:250',
-            'tinggi_badan_cm' => 'required|numeric|min:50|max:230',
+            'umur_tahun' => 'required|integer|min:0|max:120',
+            'umur_bulan' => 'nullable|integer|min:0|max:59',
+            'berat_badan_kg' => 'required|numeric|min:2|max:250',
+            'tinggi_badan_cm' => 'required|numeric|min:45|max:230',
             'lingkar_pinggang_cm' => 'nullable|numeric|min:30|max:220',
             'akg_standard_id' => 'nullable|integer|exists:akg_standards,id',
         ]);
 
+        $umurTahun = (int) $validated['umur_tahun'];
+        $umurBulan = isset($validated['umur_bulan']) ? (int) $validated['umur_bulan'] : null;
+        if ($umurTahun < 5) {
+            if ($umurBulan === null) {
+                throw ValidationException::withMessages([
+                    'umur_bulan' => 'Umur dalam bulan wajib diisi untuk anak di bawah 5 tahun.',
+                ]);
+            }
+            $umurTahun = intdiv($umurBulan, 12);
+        } else {
+            $umurBulan = null;
+        }
+
         $akg = !empty($validated['akg_standard_id'])
             ? AkgStandard::find((int) $validated['akg_standard_id'])
-            : $antro->resolveAkgForDemographics($validated['jenis_kelamin'], (int) $validated['umur_tahun']);
+            : $antro->resolveAkgForDemographics($validated['jenis_kelamin'], $umurTahun, $umurBulan);
 
         $user = $request->user();
         $user->update([
             'jenis_kelamin' => $validated['jenis_kelamin'],
-            'umur_tahun' => (int) $validated['umur_tahun'],
+            'umur_tahun' => $umurTahun,
+            'umur_bulan' => $umurBulan,
             'berat_badan_kg' => round((float) $validated['berat_badan_kg'], 2),
             'tinggi_badan_cm' => round((float) $validated['tinggi_badan_cm'], 2),
             'lingkar_pinggang_cm' => isset($validated['lingkar_pinggang_cm']) && $validated['lingkar_pinggang_cm'] !== null
@@ -586,6 +602,8 @@ class NutrilearnController extends Controller
                     'imt' => $eval['imt'],
                     'imt_kategori' => $eval['imt_kategori'],
                     'imt_badge_tone' => $eval['imt_badge_tone'],
+                    'metode_klasifikasi' => $eval['metode_klasifikasi'],
+                    'status_balita' => $eval['status_balita'],
                     'obesitas_sentral' => $eval['obesitas_sentral'],
                     'total_logs' => $logs->count(),
                     'total_energi_kkal' => round($totalEnergi, 1),

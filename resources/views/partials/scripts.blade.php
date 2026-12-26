@@ -46,6 +46,7 @@
                 antroForm: {
                     jenis_kelamin: initialAnthropometry?.jenis_kelamin || 'L',
                     umur_tahun: initialAnthropometry?.umur_tahun ?? '',
+                    umur_bulan: initialAnthropometry?.umur_bulan ?? '',
                     berat_badan_kg: initialAnthropometry?.berat_badan_kg ?? '',
                     tinggi_badan_cm: initialAnthropometry?.tinggi_badan_cm ?? '',
                     lingkar_pinggang_cm: initialAnthropometry?.lingkar_pinggang_cm ?? '',
@@ -70,6 +71,12 @@
                     pEnergi: 0, pNatrium: 0, pProtein: 0, pKalium: 0,
                     serat: 0, kalsium: 0, besi: 0, vitC: 0,
                     pSerat: 0, pKalsium: 0, pBesi: 0, pVitC: 0,
+                },
+                imtAnimRaf: null,
+                imtAnim: {
+                    imt: 0, refWeight: 0, factor: 1,
+                    energi: 0, protein: 0, lemak: 0, karbo: 0, natrium: 0,
+                    targetEnergi: 0, targetMin: 0, targetMax: 0,
                 },
                 myLogs: [],
                 loadingLogs: false,
@@ -121,6 +128,7 @@
                         this.selectedAkgId = def ? def.id : (this.akgList[0]?.id ?? null);
                     }
                     this.syncAnimatedMetrics(true);
+                    this.syncImtAnimatedMetrics(true);
                     await this.restoreMenuDraft();
                     this.loadTabData(this.tab);
                 },
@@ -183,6 +191,59 @@
                         }
                     };
                     this.animRaf = requestAnimationFrame(step);
+                },
+
+                syncImtAnimatedMetrics(instant = false) {
+                    const p = this.liveImtPreview();
+                    const target = p.valid ? {
+                        imt: Number(p.imt || 0),
+                        refWeight: Number(p.refWeight || 0),
+                        factor: Number(p.factor || 1),
+                        energi: Number(p.targets?.energi || 0),
+                        protein: Number(p.targets?.protein || 0),
+                        lemak: Number(p.targets?.lemak || 0),
+                        karbo: Number(p.targets?.karbo || 0),
+                        natrium: Number(p.targets?.natrium || 0),
+                        targetEnergi: Number(p.targetTerapiEnergi || 0),
+                        targetMin: Number(p.targetTurunKg?.min || 0),
+                        targetMax: Number(p.targetTurunKg?.max || 0),
+                    } : {
+                        imt: 0, refWeight: 0, factor: 1,
+                        energi: 0, protein: 0, lemak: 0, karbo: 0, natrium: 0,
+                        targetEnergi: 0, targetMin: 0, targetMax: 0,
+                    };
+
+                    if (this.imtAnimRaf) cancelAnimationFrame(this.imtAnimRaf);
+                    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    if (instant || reduced) {
+                        Object.assign(this.imtAnim, target);
+                        return;
+                    }
+
+                    const start = { ...this.imtAnim };
+                    const keys = Object.keys(target);
+                    if (keys.every(k => Math.abs(target[k] - start[k]) < 0.0001)) {
+                        Object.assign(this.imtAnim, target);
+                        return;
+                    }
+
+                    const duration = 380;
+                    const t0 = performance.now();
+                    const step = (now) => {
+                        const raw = Math.min(1, (now - t0) / duration);
+                        const eased = 1 - Math.pow(1 - raw, 3);
+                        for (let i = 0; i < keys.length; i++) {
+                            const k = keys[i];
+                            this.imtAnim[k] = start[k] + (target[k] - start[k]) * eased;
+                        }
+                        if (raw < 1) {
+                            this.imtAnimRaf = requestAnimationFrame(step);
+                        } else {
+                            Object.assign(this.imtAnim, target);
+                            this.imtAnimRaf = null;
+                        }
+                    };
+                    this.imtAnimRaf = requestAnimationFrame(step);
                 },
 
                 persistMenuDraft() {
@@ -297,15 +358,101 @@
                     }
                 },
 
+                isBalitaForm() {
+                    const raw = this.antroForm.umur_tahun;
+                    if (raw === '' || raw === null || raw === undefined) return false;
+                    const umur = Number(raw);
+                    return !Number.isNaN(umur) && umur >= 0 && umur < 5;
+                },
+
+                showWaistField() {
+                    const raw = this.antroForm.umur_tahun;
+                    if (raw === '' || raw === null || raw === undefined) return true;
+                    const umur = Number(raw);
+                    return Number.isNaN(umur) || umur >= 18;
+                },
+
+                heightLabel() {
+                    const raw = this.antroForm.umur_bulan;
+                    const hasMonth = raw !== '' && raw !== null && raw !== undefined && !Number.isNaN(Number(raw));
+                    return this.isBalitaForm() && hasMonth && Number(raw) < 24
+                        ? 'Panjang Badan (cm)'
+                        : 'Tinggi Badan (cm)';
+                },
+
+                formatZ(value) {
+                    if (value === null || value === undefined || value === '') return '-';
+                    const n = Number(value);
+                    if (Number.isNaN(n)) return '-';
+                    return `${n >= 0 ? '+' : ''}${n.toFixed(2).replace('.', ',')}`;
+                },
+
+                formatUsia(antro) {
+                    if (!antro) return '-';
+                    if (antro.metode_klasifikasi === 'who_2006_balita' && antro.umur_bulan !== null && antro.umur_bulan !== undefined) {
+                        return `${antro.umur_bulan} bln`;
+                    }
+                    return `${antro.umur_tahun ?? '-'} thn`;
+                },
+
+                onUmurTahunChanged() {
+                    if (!this.isBalitaForm()) {
+                        this.antroForm.umur_bulan = '';
+                    } else {
+                        const year = Number(this.antroForm.umur_tahun);
+                        const raw = this.antroForm.umur_bulan;
+                        const hasMonth = raw !== '' && raw !== null && raw !== undefined && !Number.isNaN(Number(raw));
+                        const month = hasMonth ? Number(raw) : null;
+                        if (year >= 0 && year < 5 && (month === null || Math.floor(month / 12) !== year)) {
+                            this.antroForm.umur_bulan = year * 12;
+                        }
+                    }
+                    this.syncAkgFromDemographics();
+                    this.syncImtAnimatedMetrics();
+                },
+
+                onUmurBulanChanged() {
+                    const raw = this.antroForm.umur_bulan;
+                    const hasMonth = raw !== '' && raw !== null && raw !== undefined && !Number.isNaN(Number(raw));
+                    if (this.isBalitaForm() && hasMonth) {
+                        const bulan = Number(raw);
+                        if (bulan >= 0 && bulan <= 59) {
+                            this.antroForm.umur_tahun = Math.floor(bulan / 12);
+                        }
+                    }
+                    this.syncAkgFromDemographics();
+                    this.syncImtAnimatedMetrics();
+                },
+
                 syncAkgFromDemographics() {
-                    const umur = Number(this.antroForm.umur_tahun);
-                    if (!umur || umur < 1 || this.akgList.length === 0) return;
+                    const yearRaw = this.antroForm.umur_tahun;
+                    const hasYear = yearRaw !== null && yearRaw !== undefined && String(yearRaw).trim() !== '';
+                    if (!hasYear || this.akgList.length === 0) return;
+                    const umur = Number(yearRaw);
+                    if (Number.isNaN(umur) || umur < 0) return;
+
+                    const monthRaw = this.antroForm.umur_bulan;
+                    const hasMonth = monthRaw !== null && monthRaw !== undefined && String(monthRaw).trim() !== '';
+                    const bulan = hasMonth ? Number(monthRaw) : null;
 
                     let kategori = this.antroForm.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki';
                     let group = '19 - 29 tahun';
-                    if (umur <= 9) {
+
+                    if (umur < 5) {
+                        if (bulan === null || Number.isNaN(bulan) || bulan < 0 || bulan > 59) return;
                         kategori = 'Bayi / Anak';
-                        group = umur <= 3 ? '1 - 3 tahun' : (umur <= 6 ? '4 - 6 tahun' : '7 - 9 tahun');
+                        if (bulan <= 5) {
+                            group = '0 - 5 bulan';
+                        } else if (bulan <= 11) {
+                            group = '6 - 11 bulan';
+                        } else if (bulan <= 35) {
+                            group = '1 - 3 tahun';
+                        } else {
+                            group = '4 - 6 tahun';
+                        }
+                    } else if (umur <= 9) {
+                        kategori = 'Bayi / Anak';
+                        group = umur <= 6 ? '4 - 6 tahun' : '7 - 9 tahun';
                     } else if (umur <= 12) {
                         group = '10 - 12 tahun';
                     } else if (umur <= 15) {
@@ -331,104 +478,25 @@
                 },
 
                 liveImtPreview() {
-                    const umur = Number(this.antroForm.umur_tahun);
-                    const bb = Number(this.antroForm.berat_badan_kg);
-                    const tb = Number(this.antroForm.tinggi_badan_cm);
-                    if (!umur || umur < 1 || !bb || bb < 5 || !tb || tb < 50) {
-                        return { valid: false };
-                    }
-
-                    const gender = this.antroForm.jenis_kelamin === 'P' ? 'P' : 'L';
-                    const akg = this.selectedAkg();
-                    const imt = bb / Math.pow(tb / 100, 2);
-
-                    let kategori = 'Normal';
-                    let risiko = 'Rata-rata';
-                    let tone = 'emerald';
-                    if (imt < 18.5) {
-                        kategori = 'BB Kurang';
-                        risiko = 'Rendah (risiko sakit lain meningkat)';
-                        tone = 'sky';
-                    } else if (imt < 23.0) {
-                        kategori = 'Normal';
-                        risiko = 'Rata-rata';
-                        tone = 'emerald';
-                    } else if (imt < 25.0) {
-                        kategori = 'BB Lebih';
-                        risiko = 'Meningkat';
-                        tone = 'amber';
-                    } else if (imt < 30.0) {
-                        kategori = 'Obesitas I';
-                        risiko = 'Sedang';
-                        tone = 'orange';
-                    } else {
-                        kategori = 'Obesitas II';
-                        risiko = 'Berat';
-                        tone = 'rose';
-                    }
-
-                    const refBb = akg && Number(akg.berat_badan_kg) > 0 ? Number(akg.berat_badan_kg) : (gender === 'P' ? 55 : 60);
-                    const useBroca = (gender === 'L' && tb >= 160) || (gender === 'P' && tb >= 150);
-                    const bbi = tb > 100 ? Math.max(10, useBroca ? (tb - 100) * 0.9 : (tb - 100)) : refBb;
-                    const bbAdjusted = bbi + 0.25 * (bb - bbi);
-
-                    let bbDasar = bb;
-                    let refLabel = 'Berat Badan Ideal';
-                    let refWeight = bbi;
-                    if (imt >= 30.0) {
-                        bbDasar = bbAdjusted;
-                        refLabel = 'Berat Badan Penyesuaian';
-                        refWeight = bbAdjusted;
-                    } else if (imt < 18.5 || imt >= 23.0) {
-                        bbDasar = bbi;
-                        refLabel = 'Berat Badan Ideal';
-                        refWeight = bbi;
-                    }
-
-                    const factor = refBb > 0 ? (bbDasar / refBb) : 1.0;
-                    const baseE = akg ? Number(akg.energi_kkal || 0) : 2650;
-                    const baseP = akg ? Number(akg.protein_g || 0) : 65;
-                    const baseL = akg ? Number(akg.lemak_total_g || 0) : 75;
-                    const baseK = akg ? Number(akg.karbohidrat_g || 0) : 430;
-                    const baseNa = akg ? Number(akg.natrium_mg || 0) : 1500;
-
-                    const lpRaw = String(this.antroForm.lingkar_pinggang_cm ?? '').trim();
-                    const lpVal = lpRaw !== '' && Number(lpRaw) > 0 ? Number(lpRaw) : null;
-                    const lpLimit = gender === 'P' ? 80 : 90;
-
-                    return {
-                        valid: true,
-                        imt,
-                        kategori,
-                        risiko,
-                        tone,
-                        refLabel,
-                        refWeight,
-                        factor,
-                        lp: lpVal,
-                        obesitasSentral: lpVal !== null ? lpVal > lpLimit : false,
-                        akgLabel: akg ? `${akg.kategori} (${akg.kelompok_umur})` : '-',
-                        base: {
-                            energi: baseE,
-                            protein: Math.round(baseP * 10) / 10,
-                            lemak: Math.round(baseL * 10) / 10,
-                            karbo: Math.round(baseK * 10) / 10,
-                            natrium: baseNa,
-                        },
-                        targets: {
-                            energi: Math.round(baseE * factor),
-                            protein: (baseP * factor).toFixed(1),
-                            lemak: (baseL * factor).toFixed(1),
-                            karbo: (baseK * factor).toFixed(1),
-                            natrium: Math.min(baseNa, baseNa * factor),
-                        },
-                    };
+                    return window.computeImtPreview({
+                        jenis_kelamin: this.antroForm.jenis_kelamin,
+                        umur_tahun: this.antroForm.umur_tahun,
+                        umur_bulan: this.antroForm.umur_bulan,
+                        berat_badan_kg: this.antroForm.berat_badan_kg,
+                        tinggi_badan_cm: this.antroForm.tinggi_badan_cm,
+                        lingkar_pinggang_cm: this.antroForm.lingkar_pinggang_cm,
+                    }, this.selectedAkg());
                 },
 
                 async saveAnthropometryAndContinue() {
                     this.antroError = '';
-                    if (!this.liveImtPreview().valid) {
-                        this.antroError = 'Lengkapi umur, berat badan, dan tinggi badan yang valid.';
+                    const preview = this.liveImtPreview();
+                    const isBalita = this.isBalitaForm();
+                    const monthRaw = String(this.antroForm.umur_bulan ?? '').trim();
+                    if (!preview.valid) {
+                        this.antroError = isBalita && monthRaw === ''
+                            ? 'Umur dalam bulan wajib diisi untuk anak di bawah 5 tahun.'
+                            : 'Lengkapi umur, berat badan, dan tinggi badan yang valid.';
                         return;
                     }
 
@@ -441,18 +509,27 @@
                             body: JSON.stringify({
                                 jenis_kelamin: this.antroForm.jenis_kelamin,
                                 umur_tahun: Number(this.antroForm.umur_tahun),
+                                umur_bulan: isBalita ? Number(this.antroForm.umur_bulan) : null,
                                 berat_badan_kg: Number(this.antroForm.berat_badan_kg),
                                 tinggi_badan_cm: Number(this.antroForm.tinggi_badan_cm),
-                                lingkar_pinggang_cm: lpRaw !== '' ? Number(lpRaw) : null,
+                                lingkar_pinggang_cm: this.showWaistField() && lpRaw !== '' ? Number(lpRaw) : null,
                                 akg_standard_id: this.selectedAkgId || null,
                             }),
                         });
                         const data = await res.json();
                         if (!res.ok) {
-                            this.antroError = data.message || 'Gagal menyimpan data IMT.';
+                            this.antroError = data.message || 'Gagal menyimpan data tubuh.';
                             return;
                         }
                         this.anthropometry = data.anthropometry;
+                        if (data.anthropometry?.umur_tahun !== null && data.anthropometry?.umur_tahun !== undefined) {
+                            this.antroForm.umur_tahun = data.anthropometry.umur_tahun;
+                        }
+                        if (data.anthropometry?.umur_bulan !== null && data.anthropometry?.umur_bulan !== undefined) {
+                            this.antroForm.umur_bulan = data.anthropometry.umur_bulan;
+                        } else if (!isBalita) {
+                            this.antroForm.umur_bulan = '';
+                        }
                         if (data.akg_standard_id) {
                             this.selectedAkgId = data.akg_standard_id;
                         }
@@ -463,7 +540,15 @@
                         } else {
                             this.syncAnimatedMetrics();
                         }
-                        this.showToast(`IMT ${Number(this.anthropometry.imt).toFixed(2)} (${this.anthropometry.imt_kategori}) tersimpan.`);
+                        const saved = this.anthropometry;
+                        if (saved.metode_klasifikasi === 'who_2006_balita' && saved.status_balita?.bb_tb) {
+                            const label = saved.status_balita.label_bb_tb || 'BB/TB';
+                            this.showToast(`Status gizi ${label} ${saved.imt_kategori} (z ${this.formatZ(saved.status_balita.bb_tb.z_score)}) tersimpan.`);
+                        } else if (saved.metode_klasifikasi === 'imt_u_who_2007') {
+                            this.showToast(`IMT/U ${saved.imt_kategori} (z ${this.formatZ(saved.imt_z_score)}) tersimpan.`);
+                        } else {
+                            this.showToast(`IMT ${Number(saved.imt).toFixed(2)} (${saved.imt_kategori}) tersimpan.`);
+                        }
                     } catch (_) {
                         this.antroError = 'Gagal terhubung ke server. Silakan coba lagi.';
                     } finally {
@@ -473,6 +558,7 @@
 
                 async saveAkgAndRecalculate() {
                     this.syncAnimatedMetrics();
+                    this.syncImtAnimatedMetrics();
                     if (this.selectedAkgId) {
                         const res = await fetch('/api/profile/akg', {
                             method: 'POST',

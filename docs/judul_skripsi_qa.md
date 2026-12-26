@@ -19,7 +19,7 @@
 2. **Analisis Artefak Pengujian Otomatis Playwright:** Evaluasi *trace*, *screenshot*, *network log*, dan *HTML Report* pada tiga lapisan uji yang dijalankan dalam satu ekosistem Playwright:
    - **Antarmuka (UI Desktop & Mobile):** Alur login, input IMT, pencarian TKPI, Menu Composer, pop-up 28 zat gizi, Scan Makanan, Chatbot Gizi, Riwayat Log, Rekap Dosen, Audit Memori, Manajemen Akun, dan verifikasi unduhan Excel `.xlsx`.
    - **API & Keamanan (`APIRequestContext` + Multi-Context):** Validasi endpoint `/api/*`, kode status HTTP (`200`, `401`, `403`, `422`), kontrol akses berbasis peran (RBAC Mahasiswa/Dosen/Admin), validasi domain kampus, serta simulasi *single-device session* menggunakan dua *browser context* paralel.
-   - **Validasi Logika Perhitungan Gizi & IMT:** Pengecekan nilai batas (*boundary*) dan ketepatan output 28 zat gizi (TKPI + BDD), klasifikasi IMT (KMK 509/2025), BBI/BB *Adjusted*, koreksi AKG, batas aman Natrium, dan proporsi energi makronutrien (Atwater 4-9-4).
+   - **Validasi Logika Perhitungan Gizi & IMT:** Pengecekan nilai batas (*boundary*) dan ketepatan output 28 zat gizi (TKPI + BDD), klasifikasi IMT dewasa KMK 509/2025 pada IMT mentah, penanganan anak/remaja (IMT/U 5–17 tahun, anak <5 tahun perlu BB/U, TB/U, BB/TB) dan lansia (≥65 tahun), BBI/BB *Adjusted* sebagai rumus praktis, pemisahan estimasi AKG terkoreksi dari target terapi penurunan BB, paritas tampilan frontend-backend, batas aman Natrium, dan proporsi energi makronutrien (Atwater 4-9-4).
 3. **Wawancara Semi-Terstruktur & Observasi Penggunaan (*Think-Aloud*):** Wawancara kualitatif dengan dosen dan mahasiswa Ilmu Gizi UYM (tanpa kuesioner skala Likert/SUS agar tetap murni kualitatif), diolah dengan **analisis tematik (*thematic analysis*)**.
 
 ---

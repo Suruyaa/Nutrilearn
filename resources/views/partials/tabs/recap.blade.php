@@ -1,8 +1,7 @@
                 <section x-show="tab === 'recap'" class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm" style="display: none;">
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                         <div>
-                            <h2 class="font-bold text-slate-900 mb-1">Rekap Asupan Mahasiswa Gizi</h2>
-                            <p class="text-xs text-slate-500">Ringkasan IMT dan log makan yang dicatat oleh mahasiswa.</p>
+                            <h2 class="font-bold text-slate-900">Rekap Asupan Mahasiswa Gizi</h2>
                         </div>
                         <a href="/api/dosen/recap/export-xlsx"
                            class="px-4 py-2 rounded-xl uym-blue uym-blue-hover text-white text-xs font-semibold shadow-sm transition btn-press">
@@ -15,7 +14,7 @@
                                 <tr>
                                     <th class="py-2.5 px-3">NIM</th>
                                     <th class="py-2.5 px-3">Nama</th>
-                                    <th class="py-2.5 px-3">IMT</th>
+                                    <th class="py-2.5 px-3">Status Gizi</th>
                                     <th class="py-2.5 px-3">Jumlah Log</th>
                                     <th class="py-2.5 px-3">Total Energi</th>
                                     <th class="py-2.5 px-3">Total Protein</th>
@@ -48,7 +47,11 @@
                                             <template x-if="s.imt !== null && s.imt !== undefined">
                                                 <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums"
                                                       :class="imtBadgeClass(s.imt_badge_tone)"
-                                                      x-text="`${Number(s.imt).toFixed(1)} • ${s.imt_kategori}`"></span>
+                                                      x-text="s.metode_klasifikasi === 'who_2006_balita'
+                                                          ? `Balita • ${s.imt_kategori}`
+                                                          : (s.metode_klasifikasi === 'imt_u_who_2007'
+                                                              ? `IMT/U • ${s.imt_kategori}`
+                                                              : `${Number(s.imt).toFixed(2)} • ${s.imt_kategori}`)"></span>
                                             </template>
                                             <template x-if="s.imt === null || s.imt === undefined">
                                                 <span class="text-xs text-slate-400">-</span>
