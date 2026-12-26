@@ -77,11 +77,27 @@
                                 <div class="space-y-2">
                                     <template x-for="(ing, i) in scanResult.ingredients" :key="i">
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
-                                            <div>
+                                            <div class="min-w-0 flex-1">
                                                 <div class="text-sm font-semibold text-slate-800" x-text="ing.detected_name"></div>
-                                                <div class="text-xs text-emerald-700" x-text="ing.matched_nama_pangan ? `Cocok: ${ing.matched_nama_pangan}` : 'Belum cocok otomatis'"></div>
+                                                <template x-if="ing.candidates && ing.candidates.length > 1">
+                                                    <div class="mt-1 flex items-center gap-1.5">
+                                                        <span class="text-xs text-emerald-700 font-medium shrink-0">Cocok:</span>
+                                                        <select :value="ing.matched_kode_pangan || ''"
+                                                                @change="selectScanCandidate(ing, $event.target.value)"
+                                                                class="text-xs text-emerald-800 font-medium bg-white border border-emerald-200 rounded-lg px-2 py-1 max-w-full focus:outline-none focus:ring-2 focus:ring-violet-600">
+                                                            <template x-for="cand in ing.candidates" :key="cand.kode_pangan">
+                                                                <option :value="cand.kode_pangan"
+                                                                        :selected="cand.kode_pangan === ing.matched_kode_pangan"
+                                                                        x-text="`${cand.nama_pangan} (${Math.round(cand.energi_kkal)} kkal)`"></option>
+                                                            </template>
+                                                        </select>
+                                                    </div>
+                                                </template>
+                                                <template x-if="!ing.candidates || ing.candidates.length <= 1">
+                                                    <div class="text-xs text-emerald-700" x-text="ing.matched_nama_pangan ? `Cocok: ${ing.matched_nama_pangan}` : 'Belum cocok otomatis'"></div>
+                                                </template>
                                             </div>
-                                            <div class="flex items-center gap-2">
+                                            <div class="flex items-center gap-2 shrink-0">
                                                 <input type="number" x-model.number="ing.estimated_gram" class="w-20 border border-slate-300 rounded-lg px-2 py-1 text-sm text-right bg-white">
                                                 <span class="text-xs text-slate-500">g</span>
                                             </div>

@@ -14,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
 #[Fillable([
     'username', 'name', 'email', 'password', 'role', 'prodi', 'akg_standard_id',
     'jenis_kelamin', 'umur_tahun', 'umur_bulan', 'berat_badan_kg', 'tinggi_badan_cm', 'lingkar_pinggang_cm',
-    'auth_provider', 'uym_external_id',
+    'auth_provider', 'uym_external_id', 'skip_guided_tour',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -26,6 +26,9 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'onboarding_completed_at' => 'datetime',
+            'compose_tour_completed_at' => 'datetime',
+            'skip_guided_tour' => 'boolean',
             'password' => 'hashed',
             'umur_tahun' => 'integer',
             'umur_bulan' => 'integer',
@@ -53,6 +56,21 @@ class User extends Authenticatable
     public function canAuditMemory(): bool
     {
         return in_array($this->role, ['admin', 'dosen'], true);
+    }
+
+    public function needsOnboarding(): bool
+    {
+        return !$this->skip_guided_tour && $this->onboarding_completed_at === null;
+    }
+
+    public function shouldAutoStartIntroTour(): bool
+    {
+        return $this->needsOnboarding();
+    }
+
+    public function shouldAutoStartComposeTour(): bool
+    {
+        return !$this->skip_guided_tour && $this->compose_tour_completed_at === null;
     }
 
     public function akgStandard(): BelongsTo

@@ -21,12 +21,16 @@
             const initialAkgId = @json($user->akg_standard_id);
             const initialTab = @json($initialTab ?? 'menu');
             const initialAnthropometry = @json($initialAnthropometry ?? null);
+            const tourConfig = window.__NUTRILEARN_TOUR_CONFIG__ || { skipGuidedTour: false, autoStartIntro: false, autoStartCompose: false };
+            const shouldAutoStartTour = Boolean(tourConfig.autoStartIntro);
+            const shouldAutoStartComposeTour = Boolean(tourConfig.autoStartCompose);
             const draftKey = 'nutrilearn_menu_draft_u{{ $user->id }}';
             const tabRoutes = {
                 menu: '/menu',
                 scan: '/scan',
                 chat: '/chatbot',
                 logs: '/riwayat',
+                feedback: '/saran',
                 recap: '/rekap',
                 memory: '/audit',
                 admin: '/akun',
@@ -37,6 +41,10 @@
                 sidebarOpen: false,
                 clockText: '',
                 tab: initialTab,
+                shouldAutoStartTour,
+                shouldAutoStartComposeTour,
+                onboardingCompleted: !shouldAutoStartTour,
+                composeTourCompleted: !shouldAutoStartComposeTour,
                 toast: { visible: false, message: '', type: 'success', timer: null },
                 akgList: [],
                 selectedAkgId: initialAkgId,
@@ -80,6 +88,23 @@
                 },
                 myLogs: [],
                 loadingLogs: false,
+                selectedMyLogIds: [],
+                detailModalMode: 'dosen',
+
+                feedbackList: [],
+                feedbackCounts: { total: 0, tambah: 0, sesuaikan: 0, hilangkan: 0, bug: 0, baru: 0 },
+                feedbackCanManage: @json($user->canAuditMemory()),
+                loadingFeedback: false,
+                submittingFeedback: false,
+                feedbackError: '',
+                feedbackFilterCategory: 'all',
+                feedbackFilterStatus: 'all',
+                feedbackForm: {
+                    category: 'tambah',
+                    feature_area: 'Menu Composer',
+                    title: '',
+                    message: '',
+                },
 
                 scanFile: null,
                 scanPreviewUrl: null,
@@ -131,6 +156,63 @@
                     this.syncImtAnimatedMetrics(true);
                     await this.restoreMenuDraft();
                     this.loadTabData(this.tab);
+
+                    this.maybeStartIntroTour();
+                },
+
+                maybeStartIntroTour() {
+                    if (!this.shouldAutoStartTour || this.onboardingCompleted) return;
+                    setTimeout(() => {
+                        if (!this.shouldAutoStartTour || this.onboardingCompleted) return;
+                        this.startTour(false, 'intro');
+                    }, 600);
+                },
+
+                maybeStartComposeTour() {
+                    if (!this.shouldAutoStartComposeTour || this.composeTourCompleted) return;
+                    setTimeout(() => {
+                        if (this.tab !== 'menu' || this.menuStep !== 'compose') return;
+                        if (!this.shouldAutoStartComposeTour || this.composeTourCompleted) return;
+                        this.startTour(false, 'compose');
+                    }, 350);
+                },
+
+                startTour(manual = false, explicitScope = null) {
+                    if (!window.NutrilearnTour) return;
+                    const scope = explicitScope || (this.tab === 'menu' && this.menuStep === 'compose' ? 'compose' : 'intro');
+                    if (manual && scope === 'intro' && this.tab !== 'menu') {
+                        this.switchTab('menu');
+                    }
+                    this.$nextTick(() => {
+                        window.NutrilearnTour.start(scope, {
+                            force: manual,
+                            onComplete: (doneScope) => this.markTourCompleted(doneScope),
+                        });
+                    });
+                },
+
+                async markTourCompleted(scope = 'intro') {
+                    const normalized = scope === 'compose' ? 'compose' : 'intro';
+                    if (normalized === 'intro' && this.onboardingCompleted) return;
+                    if (normalized === 'compose' && this.composeTourCompleted) return;
+
+                    if (normalized === 'intro') {
+                        this.onboardingCompleted = true;
+                        this.shouldAutoStartTour = false;
+                    } else {
+                        this.composeTourCompleted = true;
+                        this.shouldAutoStartComposeTour = false;
+                    }
+
+                    try {
+                        await fetch('/api/profile/tour-status', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                            body: JSON.stringify({ scope: normalized }),
+                        });
+                    } catch (_) {
+                        // Abaikan error jaringan agar tidak mengganggu UI.
+                    }
                 },
 
                 syncAnimatedMetrics(instant = false) {
@@ -303,6 +385,7 @@
 
                 loadTabData(name) {
                     if (name === 'logs') this.loadMyLogs();
+                    if (name === 'feedback') this.loadFeedback();
                     if (name === 'recap') this.loadRecap();
                     if (name === 'memory') this.loadMemory();
                     if (name === 'admin') this.loadAdminUsers();
@@ -540,6 +623,7 @@
                         } else {
                             this.syncAnimatedMetrics();
                         }
+                        this.maybeStartComposeTour();
                         const saved = this.anthropometry;
                         if (saved.metode_klasifikasi === 'who_2006_balita' && saved.status_balita?.bb_tb) {
                             const label = saved.status_balita.label_bb_tb || 'BB/TB';
@@ -700,8 +784,191 @@
                     try {
                         const res = await fetch('/api/menu/logs');
                         this.myLogs = await res.json();
+                        const validIds = new Set(this.myLogs.map(l => l.id));
+                        this.selectedMyLogIds = this.selectedMyLogIds.filter(id => validIds.has(id));
                     } finally {
                         this.loadingLogs = false;
+                    }
+                },
+
+                toggleMyLogSelection(logId) {
+                    if (this.selectedMyLogIds.includes(logId)) {
+                        this.selectedMyLogIds = this.selectedMyLogIds.filter(id => id !== logId);
+                    } else {
+                        this.selectedMyLogIds = [...this.selectedMyLogIds, logId];
+                    }
+                },
+
+                allMyLogsSelected() {
+                    return this.myLogs.length > 0 && this.selectedMyLogIds.length === this.myLogs.length;
+                },
+
+                toggleSelectAllMyLogs() {
+                    if (this.allMyLogsSelected()) {
+                        this.selectedMyLogIds = [];
+                    } else {
+                        this.selectedMyLogIds = this.myLogs.map(l => l.id);
+                    }
+                },
+
+                myLogsExportUrl() {
+                    if (this.selectedMyLogIds.length === 0) {
+                        return '/api/menu/logs/export-xlsx';
+                    }
+                    return `/api/menu/logs/export-xlsx?log_ids=${this.selectedMyLogIds.join(',')}`;
+                },
+
+                detailModalExportUrl() {
+                    if (this.detailModalMode === 'self') {
+                        return this.selectedRecapLogId === 'all'
+                            ? '/api/menu/logs/export-xlsx'
+                            : `/api/menu/logs/export-xlsx?log_ids=${this.selectedRecapLogId}`;
+                    }
+                    const sid = this.studentDetail?.student?.id;
+                    if (!sid) return '#';
+                    return this.selectedRecapLogId === 'all'
+                        ? `/api/dosen/recap/${sid}/export-xlsx`
+                        : `/api/dosen/recap/${sid}/export-xlsx?log_ids=${this.selectedRecapLogId}`;
+                },
+
+                async openMyLogDetail(initialLogId = 'all') {
+                    if (!this.myLogs || this.myLogs.length === 0) return;
+                    this.detailModalMode = 'self';
+                    this.showStudentDetailModal = true;
+                    this.loadingStudentDetail = true;
+                    this.studentDetail = { student: { name: @json($user->name), username: @json($user->username) }, overall: null, logs: [] };
+                    this.selectedRecapLogId = initialLogId;
+                    try {
+                        const res = await fetch('/api/menu/logs/detail', {
+                            headers: { 'Accept': 'application/json' },
+                        });
+                        if (!res.ok) {
+                            this.showStudentDetailModal = false;
+                            this.showToast('Gagal memuat detail log makan.', 'error');
+                            return;
+                        }
+                        this.studentDetail = await res.json();
+                        if (initialLogId !== 'all' && !(this.studentDetail.logs || []).some(l => l.id === initialLogId)) {
+                            this.selectedRecapLogId = 'all';
+                        }
+                    } catch (_) {
+                        this.showStudentDetailModal = false;
+                        this.showToast('Gagal terhubung ke server.', 'error');
+                    } finally {
+                        this.loadingStudentDetail = false;
+                    }
+                },
+
+                selectScanCandidate(ing, kodePangan) {
+                    const found = (ing.candidates || []).find(c => c.kode_pangan === kodePangan);
+                    if (found) {
+                        ing.matched_kode_pangan = found.kode_pangan;
+                        ing.matched_nama_pangan = found.nama_pangan;
+                    }
+                },
+
+                feedbackCategoryMeta(category) {
+                    const map = {
+                        tambah: { label: '+ Ditambahkan', badge: 'bg-emerald-100 text-emerald-800' },
+                        sesuaikan: { label: '~ Disesuaikan', badge: 'bg-amber-100 text-amber-800' },
+                        hilangkan: { label: '- Dihilangkan', badge: 'bg-rose-100 text-rose-800' },
+                        bug: { label: '! Kendala / Bug', badge: 'bg-sky-100 text-sky-800' },
+                    };
+                    return map[category] || { label: category || 'Lainnya', badge: 'bg-slate-100 text-slate-700' };
+                },
+
+                feedbackStatusMeta(status) {
+                    const map = {
+                        baru: { label: 'Baru', badge: 'bg-violet-100 text-[#4C0B8C]' },
+                        ditinjau: { label: 'Ditinjau', badge: 'bg-amber-100 text-amber-800' },
+                        selesai: { label: 'Selesai', badge: 'bg-emerald-100 text-emerald-800' },
+                        ditolak: { label: 'Ditolak', badge: 'bg-slate-200 text-slate-600' },
+                    };
+                    return map[status] || { label: status || '-', badge: 'bg-slate-100 text-slate-600' };
+                },
+
+                filteredFeedback() {
+                    return (this.feedbackList || []).filter(item => {
+                        const okCat = this.feedbackFilterCategory === 'all' || item.category === this.feedbackFilterCategory;
+                        const okSt = this.feedbackFilterStatus === 'all' || item.status === this.feedbackFilterStatus;
+                        return okCat && okSt;
+                    });
+                },
+
+                async loadFeedback() {
+                    this.loadingFeedback = true;
+                    try {
+                        const res = await fetch('/api/feedback', { headers: { 'Accept': 'application/json' } });
+                        const data = await res.json();
+                        this.feedbackCanManage = Boolean(data.can_manage);
+                        this.feedbackCounts = data.counts || { total: 0, tambah: 0, sesuaikan: 0, hilangkan: 0, bug: 0, baru: 0 };
+                        this.feedbackList = (data.items || []).map(item => ({
+                            ...item,
+                            _editStatus: item.status,
+                            _editNote: item.admin_note || '',
+                        }));
+                    } finally {
+                        this.loadingFeedback = false;
+                    }
+                },
+
+                async submitFeedback() {
+                    this.feedbackError = '';
+                    if (!this.feedbackForm.title.trim() || !this.feedbackForm.message.trim()) {
+                        this.feedbackError = 'Lengkapi ringkasan dan detail masukan terlebih dahulu.';
+                        return;
+                    }
+                    this.submittingFeedback = true;
+                    try {
+                        const res = await fetch('/api/feedback', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                            body: JSON.stringify(this.feedbackForm),
+                        });
+                        const data = await res.json();
+                        if (!res.ok || data.error) {
+                            this.feedbackError = data.message || data.error || 'Gagal mengirim masukan.';
+                            return;
+                        }
+                        this.feedbackForm.title = '';
+                        this.feedbackForm.message = '';
+                        this.showToast('Masukan berhasil dikirim ke Kotak Saran!');
+                        await this.loadFeedback();
+                    } catch (_) {
+                        this.feedbackError = 'Gagal terhubung ke server. Silakan coba lagi.';
+                    } finally {
+                        this.submittingFeedback = false;
+                    }
+                },
+
+                async updateFeedbackStatus(item) {
+                    const res = await fetch(`/api/feedback/${item.id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                        body: JSON.stringify({
+                            status: item._editStatus,
+                            admin_note: item._editNote,
+                        }),
+                    });
+                    if (res.ok) {
+                        this.showToast('Status masukan berhasil diperbarui.');
+                        await this.loadFeedback();
+                    } else {
+                        this.showToast('Gagal memperbarui status masukan.', 'error');
+                    }
+                },
+
+                async deleteFeedback(id) {
+                    if (!confirm('Hapus masukan ini dari Kotak Saran?')) return;
+                    const res = await fetch(`/api/feedback/${id}`, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                    });
+                    if (res.ok) {
+                        this.showToast('Masukan berhasil dihapus.');
+                        await this.loadFeedback();
+                    } else {
+                        this.showToast('Gagal menghapus masukan.', 'error');
                     }
                 },
 
@@ -871,6 +1138,7 @@
 
                 async openStudentRecapDetail(student) {
                     if (!student || Number(student.total_logs) === 0) return;
+                    this.detailModalMode = 'dosen';
                     this.showStudentDetailModal = true;
                     this.loadingStudentDetail = true;
                     this.studentDetail = { student, overall: null, logs: [] };

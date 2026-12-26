@@ -11,6 +11,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('vendor/driverjs/driver.css') }}?v={{ filemtime(public_path('vendor/driverjs/driver.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/nutrilearn-tour.css') }}?v={{ filemtime(public_path('css/nutrilearn-tour.css')) }}">
     <style>
         :root {
             --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -118,6 +120,8 @@
             animation: cursorBlink 0.7s infinite;
         }
 
+        [x-cloak] { display: none !important; }
+
         @media (prefers-reduced-motion: reduce) {
             .panel-enter, .chat-bubble-in, .typing-dot, .typing-cursor { animation: none !important; }
             .btn-press, .drawer-transition { transition: none !important; }
@@ -139,6 +143,7 @@
                 @include('partials.tabs.scan')
                 @include('partials.tabs.chat')
                 @include('partials.tabs.logs')
+                @include('partials.tabs.feedback')
 
                 @if($user->canAuditMemory())
                     @include('partials.tabs.recap')
@@ -166,9 +171,20 @@
     </div>
 
     @include('partials.modals.full-nutrition')
-    @if($user->canAuditMemory())
-        @include('partials.modals.student-recap-detail')
-    @endif
+    @include('partials.modals.student-recap-detail')
+    @php
+        $resolvedTourConfig = $tourConfig ?? [
+            'skipGuidedTour' => false,
+            'autoStartIntro' => false,
+            'autoStartCompose' => false,
+            'role' => $user->role,
+        ];
+    @endphp
+    <script>
+        window.__NUTRILEARN_TOUR_CONFIG__ = @json($resolvedTourConfig);
+    </script>
+    <script src="{{ asset('vendor/driverjs/driver.js.iife.js') }}?v={{ filemtime(public_path('vendor/driverjs/driver.js.iife.js')) }}"></script>
+    <script src="{{ asset('js/nutrilearn-tour.js') }}?v={{ filemtime(public_path('js/nutrilearn-tour.js')) }}"></script>
     <script src="{{ asset('js/imt-preview.js') }}?v={{ filemtime(public_path('js/imt-preview.js')) }}"></script>
     @include('partials.scripts')
 </body>

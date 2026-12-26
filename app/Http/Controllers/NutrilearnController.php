@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AkgStandard;
 use App\Models\DbmpExchange;
+use App\Models\FeedbackSuggestion;
 use App\Models\FoodTkpi;
 use App\Models\LearningQueue;
 use App\Models\MealLog;
@@ -35,8 +36,57 @@ class NutrilearnController extends Controller
             ? AkgStandard::find($user->akg_standard_id)
             : AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
         $initialAnthropometry = app(AnthropometryService::class)->evaluate($user, $akg);
+        $showOnboarding = $user->shouldAutoStartIntroTour();
+        $tourConfig = [
+            'skipGuidedTour' => (bool) $user->skip_guided_tour,
+            'autoStartIntro' => $user->shouldAutoStartIntroTour(),
+            'autoStartCompose' => $user->shouldAutoStartComposeTour(),
+            'role' => $user->role,
+        ];
 
-        return view('nutrilearn', compact('user', 'initialTab', 'initialAnthropometry'));
+        return view('nutrilearn', compact('user', 'initialTab', 'initialAnthropometry', 'showOnboarding', 'tourConfig'));
+    }
+
+    public function completeOnboarding(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($user->onboarding_completed_at === null) {
+            $user->forceFill(['onboarding_completed_at' => now()])->save();
+        }
+
+        return response()->json([
+            'completed' => true,
+            'onboarding_completed_at' => $user->onboarding_completed_at?->toIso8601String(),
+        ]);
+    }
+
+    public function updateTourStatus(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'scope' => 'required|in:intro,compose,all',
+        ]);
+
+        $user = $request->user();
+        $now = now();
+        $updates = [];
+
+        if (in_array($validated['scope'], ['intro', 'all'], true) && $user->onboarding_completed_at === null) {
+            $updates['onboarding_completed_at'] = $now;
+        }
+        if (in_array($validated['scope'], ['compose', 'all'], true) && $user->compose_tour_completed_at === null) {
+            $updates['compose_tour_completed_at'] = $now;
+        }
+
+        if (!empty($updates)) {
+            $user->forceFill($updates)->save();
+        }
+
+        return response()->json([
+            'updated' => true,
+            'scope' => $validated['scope'],
+            'onboarding_completed_at' => $user->onboarding_completed_at?->toIso8601String(),
+            'compose_tour_completed_at' => $user->compose_tour_completed_at?->toIso8601String(),
+        ]);
     }
 
     public function searchFoods(Request $request): JsonResponse
@@ -233,19 +283,43 @@ class NutrilearnController extends Controller
     {
         $logs = MealLog::with('items')
             ->where('user_id', $request->user()->id)
+            ->orderByDesc('log_date')
             ->orderByDesc('created_at')
-            ->limit(30)
+            ->limit(50)
             ->get();
 
         return response()->json($logs);
     }
 
+    public function myLogsDetail(Request $request, NutritionCalculatorService $calc, AnthropometryService $antro): JsonResponse
+    {
+        return response()->json($this->buildUserRecapDetail($request->user(), $calc, $antro));
+    }
+
     public function exportMyLogsExcel(Request $request, SpssExcelExportService $exporter): BinaryFileResponse
     {
         $user = $request->user();
-        $path = $exporter->exportSingleStudent($user);
+        $requestedIds = $this->parseRequestedLogIds($request);
+        $selectedIds = null;
+
+        if ($requestedIds !== null) {
+            $selectedIds = MealLog::where('user_id', $user->id)
+                ->whereIn('id', $requestedIds)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            if (empty($selectedIds)) {
+                abort(422, 'Tidak ada log makan valid yang dipilih untuk diekspor.');
+            }
+        }
+
+        $path = $exporter->exportSingleStudent($user, $selectedIds);
         $slug = Str::slug($user->username ?: $user->name, '_');
-        $filename = "nutrilearn_riwayat_{$slug}_" . now()->format('Ymd') . '.xlsx';
+        $suffix = $selectedIds === null
+            ? ''
+            : (count($selectedIds) === 1 ? "_log{$selectedIds[0]}" : '_' . count($selectedIds) . 'log');
+        $filename = "nutrilearn_riwayat_{$slug}{$suffix}_" . now()->format('Ymd') . '.xlsx';
 
         return response()->download($path, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -299,7 +373,7 @@ class NutrilearnController extends Controller
             if ($ingName === '') {
                 continue;
             }
-            $candidates = FoodTkpi::search($ingName, 3);
+            $candidates = FoodTkpi::search($ingName, 5);
             $best = $candidates->first();
 
             $groundedIngredients[] = [
@@ -626,12 +700,30 @@ class NutrilearnController extends Controller
         ])->deleteFileAfterSend(true);
     }
 
-    public function exportStudentRecapExcel(int $studentId, SpssExcelExportService $exporter): BinaryFileResponse
+    public function exportStudentRecapExcel(Request $request, int $studentId, SpssExcelExportService $exporter): BinaryFileResponse
     {
         $student = User::where('role', 'mahasiswa')->findOrFail($studentId);
-        $path = $exporter->exportSingleStudent($student);
+        $requestedIds = $this->parseRequestedLogIds($request);
+        $selectedIds = null;
+
+        if ($requestedIds !== null) {
+            $selectedIds = MealLog::where('user_id', $student->id)
+                ->whereIn('id', $requestedIds)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            if (empty($selectedIds)) {
+                abort(422, 'Tidak ada log makan valid yang dipilih untuk diekspor.');
+            }
+        }
+
+        $path = $exporter->exportSingleStudent($student, $selectedIds);
         $slug = Str::slug($student->username ?: $student->name, '_');
-        $filename = "nutrilearn_rekap_{$slug}_" . now()->format('Ymd') . '.xlsx';
+        $suffix = $selectedIds === null
+            ? ''
+            : (count($selectedIds) === 1 ? "_log{$selectedIds[0]}" : '_' . count($selectedIds) . 'log');
+        $filename = "nutrilearn_rekap_{$slug}{$suffix}_" . now()->format('Ymd') . '.xlsx';
 
         return response()->download($path, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -641,6 +733,31 @@ class NutrilearnController extends Controller
     public function dosenRecapDetail(int $studentId, NutritionCalculatorService $calc, AnthropometryService $antro): JsonResponse
     {
         $student = User::where('role', 'mahasiswa')->findOrFail($studentId);
+
+        return response()->json($this->buildUserRecapDetail($student, $calc, $antro));
+    }
+
+    /**
+     * @return int[]|null
+     */
+    private function parseRequestedLogIds(Request $request): ?array
+    {
+        $raw = $request->query('log_ids');
+        if ($raw === null || $raw === '' || $raw === []) {
+            return null;
+        }
+
+        $parts = is_array($raw) ? $raw : explode(',', (string) $raw);
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $parts),
+            fn (int $id) => $id > 0
+        )));
+
+        return empty($ids) ? null : $ids;
+    }
+
+    private function buildUserRecapDetail(User $student, NutritionCalculatorService $calc, AnthropometryService $antro): array
+    {
         $akg = $student->akg_standard_id
             ? AkgStandard::find($student->akg_standard_id)
             : AkgStandard::where('kategori', 'Laki-laki')->where('kelompok_umur', '19 - 29 tahun')->first();
@@ -683,7 +800,7 @@ class NutrilearnController extends Controller
             ];
         })->values();
 
-        return response()->json([
+        return [
             'student' => [
                 'id' => $student->id,
                 'username' => $student->username,
@@ -694,7 +811,7 @@ class NutrilearnController extends Controller
             'anthropometry' => $antro->evaluate($student, $akg),
             'overall' => $overall,
             'logs' => $formattedLogs,
-        ]);
+        ];
     }
 
     public function adminUsers(): JsonResponse
@@ -790,6 +907,110 @@ class NutrilearnController extends Controller
             $target->delete();
         });
 
+        return response()->json(['deleted' => true, 'id' => $id]);
+    }
+
+    public function listFeedback(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $canManage = $user->canAuditMemory();
+
+        $query = FeedbackSuggestion::with(['author:id,name,username,role', 'reviewer:id,name'])
+            ->orderByDesc('created_at');
+
+        if (!$canManage) {
+            $query->where('user_id', $user->id);
+        }
+
+        $items = $query->limit(100)->get()->map(fn (FeedbackSuggestion $fb) => [
+            'id' => $fb->id,
+            'user_id' => $fb->user_id,
+            'author_name' => $fb->author?->name ?? 'Pengguna',
+            'author_username' => $fb->author?->username,
+            'author_role' => $fb->author?->role ?? 'mahasiswa',
+            'category' => $fb->category,
+            'feature_area' => $fb->feature_area,
+            'title' => $fb->title,
+            'message' => $fb->message,
+            'status' => $fb->status,
+            'admin_note' => $fb->admin_note,
+            'reviewer_name' => $fb->reviewer?->name,
+            'reviewed_at' => optional($fb->reviewed_at)->format('Y-m-d H:i'),
+            'created_at' => optional($fb->created_at)->format('Y-m-d H:i'),
+            'can_delete' => $canManage || $fb->user_id === $user->id,
+        ])->values();
+
+        $counts = [
+            'total' => $items->count(),
+            'tambah' => $items->where('category', 'tambah')->count(),
+            'sesuaikan' => $items->where('category', 'sesuaikan')->count(),
+            'hilangkan' => $items->where('category', 'hilangkan')->count(),
+            'bug' => $items->where('category', 'bug')->count(),
+            'baru' => $items->where('status', 'baru')->count(),
+        ];
+
+        return response()->json([
+            'can_manage' => $canManage,
+            'counts' => $counts,
+            'items' => $items,
+        ]);
+    }
+
+    public function storeFeedback(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'category' => 'required|in:tambah,sesuaikan,hilangkan,bug',
+            'feature_area' => 'nullable|string|max:60',
+            'title' => 'required|string|min:3|max:150',
+            'message' => 'required|string|min:5|max:2000',
+        ]);
+
+        $user = $request->user();
+        $fb = FeedbackSuggestion::create([
+            'user_id' => $user->id,
+            'category' => $validated['category'],
+            'feature_area' => trim((string) ($validated['feature_area'] ?? '')) ?: 'Umum',
+            'title' => trim($validated['title']),
+            'message' => trim($validated['message']),
+            'status' => 'baru',
+        ]);
+
+        return response()->json([
+            'created' => true,
+            'id' => $fb->id,
+        ], 201);
+    }
+
+    public function updateFeedback(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:baru,ditinjau,selesai,ditolak',
+            'admin_note' => 'nullable|string|max:500',
+        ]);
+
+        $fb = FeedbackSuggestion::findOrFail($id);
+        $fb->update([
+            'status' => $validated['status'],
+            'admin_note' => isset($validated['admin_note']) && trim((string) $validated['admin_note']) !== ''
+                ? trim((string) $validated['admin_note'])
+                : null,
+            'reviewed_by' => $request->user()->id,
+            'reviewed_at' => now(),
+        ]);
+
+        return response()->json(['updated' => true, 'id' => $fb->id]);
+    }
+
+    public function deleteFeedback(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        $fb = FeedbackSuggestion::findOrFail($id);
+
+        if (!$user->canAuditMemory() && $fb->user_id !== $user->id) {
+            return response()->json(['error' => 'Anda tidak memiliki izin menghapus saran ini.'], 403);
+        }
+
+        $fb->delete();
         return response()->json(['deleted' => true, 'id' => $id]);
     }
 

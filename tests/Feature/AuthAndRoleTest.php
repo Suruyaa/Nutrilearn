@@ -142,6 +142,46 @@ class AuthAndRoleTest extends TestCase
         $created->delete();
     }
 
+    public function test_new_user_sees_onboarding_tour_once_and_can_complete_it(): void
+    {
+        $temp = User::create([
+            'username' => 'onboard.test',
+            'name' => 'Pengguna Baru',
+            'email' => 'onboard.test@uym.ac.id',
+            'role' => 'mahasiswa',
+            'prodi' => 'Ilmu Gizi',
+            'auth_provider' => 'google',
+            'password' => 'secret123',
+        ]);
+
+        $this->assertTrue($temp->needsOnboarding());
+
+        $this->actingAs($temp)->get('/menu')
+            ->assertOk()
+            ->assertViewHas('showOnboarding', true)
+            ->assertSee('Panduan Penggunaan')
+            ->assertSee('data-tour="replay-tour"', false);
+
+        $this->actingAs($temp)->postJson('/api/onboarding/complete')
+            ->assertOk()
+            ->assertJson(['completed' => true]);
+
+        $temp->refresh();
+        $this->assertNotNull($temp->onboarding_completed_at);
+        $this->assertFalse($temp->needsOnboarding());
+
+        $this->actingAs($temp)->get('/menu')
+            ->assertOk()
+            ->assertViewHas('showOnboarding', false);
+
+        // Endpoint idempoten saat dipanggil ulang.
+        $this->actingAs($temp)->postJson('/api/onboarding/complete')
+            ->assertOk()
+            ->assertJson(['completed' => true]);
+
+        $temp->delete();
+    }
+
     public function test_admin_can_delete_other_user_but_not_self(): void
     {
         $admin = User::where('email', 'admin@uym.ac.id')->firstOrFail();

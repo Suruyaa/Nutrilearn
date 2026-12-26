@@ -430,9 +430,10 @@
                         class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold btn-press">
                     Salin Ringkasan
                 </button>
-                <a x-show="!loadingStudentDetail && studentDetail?.student?.id"
-                   :href="studentDetail?.student?.id ? `/api/dosen/recap/${studentDetail.student.id}/export-xlsx` : '#'"
-                   class="px-3.5 py-2 rounded-xl nutri-solid-blue hover:opacity-90 text-white text-xs font-semibold btn-press">
+                <a x-show="!loadingStudentDetail && studentDetail && studentDetail.logs.length > 0"
+                   :href="detailModalExportUrl()"
+                   class="px-3.5 py-2 rounded-xl nutri-solid-blue hover:opacity-90 text-white text-xs font-semibold btn-press"
+                   x-text="selectedRecapLogId === 'all' ? 'Ekspor Semua Log' : 'Ekspor Log Ini'">
                     Ekspor Excel
                 </a>
             </div>

@@ -2,8 +2,17 @@ openapi: 3.1.0
 info:
   title: Nutrilearn API — Universitas Yatsi Madani
   version: 1.0.0
+  summary: REST API Nutrilearn untuk analisis gizi, menu composer, scan makanan, asisten gizi, dan rekap dosen.
   description: |
     Dokumentasi resmi endpoint REST API **Nutrilearn** untuk Program Studi Ilmu Gizi Universitas Yatsi Madani (UYM).
+
+    Halaman ini dibuat dengan **Scalar API Reference**: gunakan kolom pencarian (Ctrl/⌘ + K), buka salah satu endpoint, lalu tekan **Test Request** / **Send** untuk mencoba request langsung dari browser. Toggle tema gelap/terang tersedia di bagian bawah sidebar.
+
+    ### Cara mencoba endpoint (Try It)
+    1. **Endpoint publik** (`GET /api/news`) dapat langsung diuji tanpa login.
+    2. Login terlebih dahulu melalui halaman aplikasi (`/login`), lalu buka kembali `/docs` di browser yang sama. Request ke origin yang sama otomatis membawa **cookie sesi Laravel** (`nutrilearn-session`).
+    3. Untuk method `POST`, `PATCH`, dan `DELETE`, dokumentasi ini otomatis menyisipkan header **`X-CSRF-TOKEN`** dari sesi halaman. Jika sesi kedaluwarsa, muat ulang halaman.
+    4. Jika belum login, endpoint ber-sesi akan mengembalikan `401` (user belum terautentikasi) atau `403` (peran tidak diizinkan).
 
     ### Sumber Data Gizi
     Seluruh perhitungan gizi pada API ini bersumber langsung dari database lokal MariaDB:
@@ -12,259 +21,456 @@ info:
     - **AKG Permenkes No. 28 Tahun 2019:** 26 kelompok umur & jenis kelamin.
 
     ### Autentikasi & Peran (RBAC)
-    Semua endpoint `/api/*` (kecuali `/api/news`) membutuhkan sesi login aktif (`Cookie` sesi Laravel + `X-CSRF-TOKEN` untuk method `POST`/`PATCH`/`DELETE`).
-    - **`mahasiswa`**: Menu Composer, Log Makan pribadi, Scan Foto Makanan, Asisten Gizi.
-    - **`dosen`**: Semua akses mahasiswa + Rekap Mahasiswa & Audit Memori.
+    Semua endpoint `/api/*` kecuali `/api/news` membutuhkan sesi login aktif.
+    - **`mahasiswa`**: Pangan & AKG, Profil & Antropometri, Menu Composer, Log Makan pribadi, Scan Foto Makanan, Asisten Gizi.
+    - **`dosen`**: Semua akses mahasiswa + Rekap Mahasiswa & Audit Memori/antrean pembelajaran.
     - **`admin`**: Semua akses dosen + Manajemen Akun Kampus.
+
+    ### Batas Pemakaian
+    - Scan foto makanan: maksimal **15 request/hari** per pengguna.
+    - Chat Asisten Gizi: maksimal **30 request/hari** per pengguna.
+    - Berita gizi: throttle **60 request/menit** per IP.
+  contact:
+    name: Program Studi Ilmu Gizi — Universitas Yatsi Madani
+  license:
+    name: Penggunaan Internal Akademik
 
 servers:
   - url: /
-    description: Server Nutrilearn Aktif
+    description: Server Nutrilearn aktif (origin yang sama dengan halaman dokumentasi)
 
 tags:
   - name: Pangan & AKG
-    description: Pencarian bahan pangan TKPI & Panganku, DBMP PERSAGI, dan profil AKG Permenkes 2019.
+    description: Pencarian bahan pangan TKPI & Panganku, standar AKG Permenkes 2019, dan pemilihan profil AKG pengguna.
+  - name: Profil & Antropometri
+    description: Data antropometri pengguna, perhitungan IMT/IMT-U/z-score balita, estimasi koreksi AKG, target terapi, dan penyelesaian panduan onboarding.
   - name: Menu Composer & Log
-    description: Kalkulator gizi menu berbasis BDD%, evaluasi % AKG, dan penyimpanan log makan harian.
+    description: Kalkulator gizi menu berbasis BDD%, evaluasi % AKG, peringatan klinis DBMP, log makan harian, dan ekspor Excel.
   - name: Scan Foto Makanan
-    description: Identifikasi komponen hidangan dari foto dan konfirmasi gramasi ke Menu Composer.
+    description: Identifikasi komponen hidangan dari foto, pencocokan ke TKPI, konfirmasi gramasi, dan antrean pembelajaran.
   - name: Asisten Gizi
-    description: Chatbot konsultasi gizi berbasis TKPI, DBMP PERSAGI, dan AKG Permenkes 2019.
+    description: Chatbot konsultasi gizi berbasis TKPI, DBMP PERSAGI, AKG Permenkes 2019, memori hidangan, dan fallback web.
   - name: Berita Gizi
-    description: Endpoint publik berita gizi, nutrisi, dan kesehatan Indonesia per kategori.
+    description: Endpoint publik berita gizi, nutrisi, dan kesehatan Indonesia per kategori (cache 4 jam).
   - name: Dosen & Audit
-    description: Rekap asupan mahasiswa dan audit hidangan tersimpan (khusus role `dosen` dan `admin`).
+    description: Rekap asupan mahasiswa, ekspor Excel, detail 28 zat gizi, serta audit hidangan dan antrean pembelajaran (role `dosen` dan `admin`).
   - name: Admin
-    description: Pengelolaan peran dan pra-registrasi email dosen kampus (khusus role `admin`).
+    description: Pengelolaan peran dan pra-registrasi email dosen/admin kampus (role `admin`).
+
+security:
+  - sessionCookie: []
 
 paths:
   /api/foods/search:
     get:
       tags: [Pangan & AKG]
+      operationId: searchFoods
       summary: Cari bahan pangan (TKPI & Panganku)
-      description: Mencari bahan pangan berdasarkan nama dengan peringkat relevansi (prioritas TKPI 2019 Cetak).
+      description: |
+        Mencari bahan pangan berdasarkan nama dengan peringkat relevansi (prioritas TKPI 2019 Cetak).
+        Jika parameter `q` kurang dari 2 karakter, API mengembalikan `tkpi` kosong.
       parameters:
         - name: q
           in: query
-          required: true
-          description: Kata kunci nama bahan makanan (minimal 2 karakter).
+          required: false
+          description: Kata kunci nama bahan makanan (minimal 2 karakter agar hasil muncul).
           schema:
             type: string
             example: sate sapi
+        - name: limit
+          in: query
+          required: false
+          description: Jumlah maksimum hasil (dibatasi 5–30).
+          schema:
+            type: integer
+            minimum: 5
+            maximum: 30
+            default: 15
+            example: 15
       responses:
         '200':
           description: Daftar bahan pangan yang cocok dari TKPI & Panganku Kemenkes RI.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  tkpi:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FoodTkpiItem'
+                $ref: '#/components/schemas/FoodSearchResponse'
+              example:
+                tkpi:
+                  - source: TKPI
+                    kode_pangan: FP0463
+                    nama_pangan: Sate daging sapi
+                    kelompok: Daging dan Produk Daging
+                    bdd_persen: 100
+                    energi_kkal: 306
+                    protein_total_g: 22.1
+                    lemak_g: 18.4
+                    karbohidrat_g: 12.9
+                    natrium_mg: 972
+                    kalium_mg: 280
         '401':
           $ref: '#/components/responses/Unauthorized'
 
   /api/akg:
     get:
       tags: [Pangan & AKG]
+      operationId: listAkg
       summary: Daftar standar AKG Permenkes 2019
-      description: Mengembalikan 26 kelompok standar AKG (energi, protein, lemak, karbohidrat, serat, natrium, kalium).
+      description: Mengembalikan seluruh 26 kelompok standar AKG (energi, protein, lemak, karbohidrat, serat, natrium, kalium, kalsium, besi, vitamin C).
       responses:
         '200':
-          description: Daftar kelompok AKG berhasil dimuat.
+          description: Array kelompok AKG berhasil dimuat (langsung berupa array di root, bukan objek pembungkus).
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  akg:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id: { type: integer, example: 8 }
-                        kategori: { type: string, example: Laki-laki }
-                        kelompok_umur: { type: string, example: 19 - 29 tahun }
-                        energi_kkal: { type: number, example: 2650 }
-                        protein_g: { type: number, example: 65 }
-                        natrium_mg: { type: number, example: 1500 }
-                        kalium_mg: { type: number, example: 4700 }
+                type: array
+                items:
+                  $ref: '#/components/schemas/AkgStandard'
+              example:
+                - id: 8
+                  kategori: Laki-laki
+                  kelompok_umur: 19 - 29 tahun
+                  berat_badan_kg: 60
+                  tinggi_badan_cm: 166
+                  energi_kkal: 2650
+                  protein_g: 65
+                  lemak_total_g: 60
+                  karbohidrat_g: 430
+                  serat_g: 37
+                  natrium_mg: 1500
+                  kalium_mg: 4700
+                  kalsium_mg: 1200
+                  besi_mg: 9
+                  vit_c_mg: 90
         '401':
           $ref: '#/components/responses/Unauthorized'
 
   /api/profile/akg:
     post:
       tags: [Pangan & AKG]
+      operationId: updateAkgProfile
       summary: Simpan profil AKG pengguna
+      description: Memperbarui pilihan standar AKG pengguna yang sedang login, lalu mengembalikan hasil evaluasi antropometri terbaru.
+      security:
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [akg_standard_id]
-              properties:
-                akg_standard_id:
-                  type: integer
-                  example: 8
+              $ref: '#/components/schemas/UpdateAkgProfileRequest'
+            example:
+              akg_standard_id: 8
       responses:
         '200':
           description: Profil AKG pengguna berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved, akg_standard_id, anthropometry]
+                properties:
+                  saved:
+                    type: boolean
+                    example: true
+                  akg_standard_id:
+                    type: integer
+                    example: 8
+                  anthropometry:
+                    $ref: '#/components/schemas/Anthropometry'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/profile/anthropometry:
+    get:
+      tags: [Profil & Antropometri]
+      operationId: getAnthropometryProfile
+      summary: Ambil profil antropometri dan IMT pengguna
+      description: |
+        Mengembalikan data antropometri pengguna beserta hasil evaluasi:
+        klasifikasi dewasa KMK 509/2025, IMT/U WHO 2007 untuk usia 5–17 tahun (z-score),
+        atau indeks WHO 2006 untuk anak <5 tahun (BB/U, PB/U atau TB/U, BB/PB atau BB/TB),
+        kelompok umur, lingkar pinggang, estimasi faktor koreksi AKG, serta target terapi penurunan BB yang terpisah (tidak berlaku untuk anak).
+      responses:
+        '200':
+          description: Profil antropometri dan hasil evaluasi gizi pengguna.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [akg_standard_id, anthropometry]
+                properties:
+                  akg_standard_id:
+                    type: [integer, 'null']
+                    example: 8
+                  anthropometry:
+                    $ref: '#/components/schemas/Anthropometry'
+              example:
+                akg_standard_id: 8
+                anthropometry:
+                  has_profile: true
+                  jenis_kelamin: L
+                  jenis_kelamin_kode: 1
+                  umur_tahun: 21
+                  umur_bulan: null
+                  umur_kelompok: dewasa_muda
+                  umur_kelompok_label: 19-29 tahun
+                  berat_badan_kg: 64
+                  tinggi_badan_cm: 170
+                  lingkar_pinggang_cm: 82
+                  obesitas_sentral: false
+                  obesitas_sentral_kode: 0
+                  imt: 22.15
+                  imt_mentah: 22.1453
+                  imt_kategori: Normal
+                  imt_kode: 2
+                  imt_z_score: null
+                  metode_klasifikasi: dewasa_kmk_509_2025
+                  klasifikasi_imt_berlaku: true
+                  klasifikasi_dewasa_berlaku: true
+                  klasifikasi_balita_berlaku: false
+                  status_balita: null
+                  risiko_komorbid: Rata-rata
+                  imt_badge_tone: emerald
+                  catatan_usia: Klasifikasi IMT dewasa KMK 509/2025.
+                  bbi_kg: 58.62
+                  bb_adjusted_kg: 64
+                  akg_ref_bb_kg: 60
+                  bb_dasar_koreksi_kg: 60
+                  correction_factor: 1.07
+                  koreksi_metode: estimasi_akg_terkoreksi_bb
+                  koreksi_label: Estimasi AKG terkoreksi BB
+                  estimasi_energi_akg_kkal: 2840
+                  target_terapi:
+                    berlaku: false
+                    indikasi_penurunan_bb: false
+                    alasan: Tidak perlu terapi penurunan berat badan rutin.
+                    defisit_kkal_per_hari: 500
+                    lemak_maks_persen: 30
+                    target_turun_bb_persen_6bulan: [5, 10]
+                    target_turun_bb_kg_6bulan:
+                      min: 3.2
+                      max: 6.4
+                    laju_penurunan_kg_per_minggu: [0.5, 1.0]
+                    estimasi_energi_kkal: null
+                    rule_of_thumb: null
+                    catatan: Target terapi ditampilkan terpisah dari estimasi kebutuhan AKG.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Profil & Antropometri]
+      operationId: updateAnthropometryProfile
+      summary: Simpan profil antropometri dan IMT pengguna
+      description: |
+        Menyimpan data antropometri pengguna. Untuk usia di bawah 5 tahun, `umur_bulan` wajib diisi.
+        Jika `akg_standard_id` tidak dikirim, standar AKG dipilih otomatis berdasarkan jenis kelamin dan usia.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAnthropometryRequest'
+            example:
+              jenis_kelamin: L
+              umur_tahun: 21
+              berat_badan_kg: 64
+              tinggi_badan_cm: 170
+              lingkar_pinggang_cm: 82
+              akg_standard_id: 8
+      responses:
+        '200':
+          description: Profil antropometri tersimpan beserta hasil analisis gizi dan target terapi terpisah.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved, akg_standard_id, anthropometry]
+                properties:
+                  saved:
+                    type: boolean
+                    example: true
+                  akg_standard_id:
+                    type: [integer, 'null']
+                    example: 8
+                  anthropometry:
+                    $ref: '#/components/schemas/Anthropometry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/onboarding/complete:
+    post:
+      tags: [Profil & Antropometri]
+      operationId: completeOnboarding
+      summary: Tandai panduan onboarding selesai
+      description: |
+        Menandai bahwa pengguna sudah menyelesaikan atau melewati tur panduan Nutrilearn.
+        Dipanggil otomatis oleh aplikasi ketika tur selesai. Setelah tersimpan, tur tidak
+        ditampilkan otomatis lagi; pengguna tetap bisa memutarnya ulang melalui tombol
+        **Panduan Penggunaan** di sidebar. Endpoint ini idempoten.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        '200':
+          description: Status penyelesaian panduan berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [completed, onboarding_completed_at]
+                properties:
+                  completed:
+                    type: boolean
+                    example: true
+                  onboarding_completed_at:
+                    type: string
+                    format: date-time
+                    example: '2026-12-26T09:30:00+07:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
 
   /api/menu/calculate:
     post:
       tags: [Menu Composer & Log]
+      operationId: calculateMenu
       summary: Hitung gizi menu & evaluasi % AKG
-      description: Menghitung energi, makro, natrium, kalium, rasio Na:K, persentase AKG, serta peringatan klinis DBMP berdasarkan berat gramasi dan BDD%.
+      description: |
+        Menghitung energi, makro, 28 zat gizi, natrium, kalium, rasio Na:K, persentase AKG,
+        keseimbangan makronutrien, serta peringatan klinis DBMP berdasarkan berat gramasi dan BDD%.
+        Item dengan `kode_pangan` yang tidak ditemukan atau `berat_g` <= 0 akan dilewati.
+      security:
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [items]
-              properties:
-                akg_standard_id:
-                  type: integer
-                  nullable: true
-                  example: 8
-                items:
-                  type: array
-                  minItems: 1
-                  items:
-                    type: object
-                    required: [kode_pangan, berat_g]
-                    properties:
-                      kode_pangan: { type: string, example: FP0463 }
-                      berat_g: { type: number, example: 100 }
+              $ref: '#/components/schemas/CalculateMenuRequest'
+            example:
+              akg_standard_id: 8
+              items:
+                - kode_pangan: FP0463
+                  berat_g: 100
+                  use_bdd: true
+                  urt_label: 1 potong sedang
       responses:
         '200':
           description: Hasil perhitungan gizi lengkap beserta evaluasi AKG dan peringatan klinis.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  totals:
-                    type: object
-                    properties:
-                      energi_kkal: { type: number, example: 306 }
-                      protein_g: { type: number, example: 22.1 }
-                      natrium_mg: { type: number, example: 972 }
-                      kalium_mg: { type: number, example: 280 }
-                      na_k_ratio: { type: number, example: 3.47 }
-                  akg_percent:
-                    type: object
-                  clinical_warnings:
-                    type: array
-                    items: { type: string }
+                $ref: '#/components/schemas/MenuCalculationResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /api/menu/save:
     post:
       tags: [Menu Composer & Log]
+      operationId: saveMealLog
       summary: Simpan menu ke riwayat log makan
+      description: Menghitung gizi menu lalu menyimpan log makan beserta seluruh item dan 28 zat gizinya. Tanggal log otomatis memakai tanggal hari ini.
+      security:
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [dish_name, meal_type, items]
-              properties:
-                dish_name: { type: string, example: Makan Siang Kampus }
-                meal_type:
-                  type: string
-                  enum: [pagi, siang, malam, selingan]
-                  example: siang
-                log_date: { type: string, format: date, example: '2026-12-03' }
-                akg_standard_id: { type: integer, nullable: true, example: 8 }
-                items:
-                  type: array
-                  items:
-                    type: object
-                    required: [kode_pangan, berat_g]
-                    properties:
-                      kode_pangan: { type: string, example: FP0463 }
-                      berat_g: { type: number, example: 100 }
+              $ref: '#/components/schemas/SaveMealLogRequest'
+            example:
+              dish_name: Makan Siang Kampus
+              meal_type: siang
+              source: manual
+              akg_standard_id: 8
+              items:
+                - kode_pangan: FP0463
+                  berat_g: 100
+                  urt_label: 1 potong sedang
       responses:
-        '201':
+        '200':
           description: Log makan berhasil disimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaveMealLogResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
-
-  /api/profile/anthropometry:
-    get:
-      tags: [Menu Composer & Log]
-      summary: Ambil profil antropometri dan IMT pengguna
-      responses:
-        '200':
-          description: Data IMT mentah/tampilan, klasifikasi dewasa KMK 509/2025, IMT/U WHO 2007 untuk usia 5-17 tahun (z-score), atau indeks WHO 2006 untuk anak <5 tahun (BB/U, PB/U atau TB/U, BB/PB atau BB/TB), kelompok umur, lingkar pinggang, estimasi faktor koreksi AKG, serta target terapi penurunan BB yang terpisah (tidak berlaku untuk anak).
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-    post:
-      tags: [Menu Composer & Log]
-      summary: Simpan profil antropometri dan IMT pengguna
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [jenis_kelamin, umur_tahun, berat_badan_kg, tinggi_badan_cm]
-              properties:
-                jenis_kelamin:
-                  type: string
-                  enum: [L, P]
-                  example: L
-                umur_tahun: { type: integer, minimum: 0, maximum: 120, example: 21 }
-                umur_bulan:
-                  type: integer
-                  nullable: true
-                  minimum: 0
-                  maximum: 59
-                  description: Wajib untuk anak di bawah 5 tahun (total bulan 0-59); dikosongkan untuk usia 5 tahun ke atas.
-                  example: null
-                berat_badan_kg: { type: number, minimum: 2, maximum: 250, example: 64 }
-                tinggi_badan_cm: { type: number, example: 170 }
-                lingkar_pinggang_cm: { type: number, nullable: true, example: 82 }
-                akg_standard_id: { type: integer, nullable: true, example: 9 }
-      responses:
-        '200':
-          description: Profil antropometri tersimpan beserta hasil analisis gizi (IMT dewasa, IMT/U usia 5-17 tahun, atau BB/U, PB/TB/U, BB/PB/TB untuk usia <5 tahun), estimasi koreksi AKG, dan target terapi terpisah (bila diindikasikan).
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
         '422':
-          description: Data input tidak valid.
+          $ref: '#/components/responses/ValidationError'
 
   /api/menu/logs:
     get:
       tags: [Menu Composer & Log]
+      operationId: listMealLogs
       summary: Ambil riwayat log makan pribadi
+      description: Mengembalikan maksimal 30 log makan terbaru milik pengguna yang sedang login beserta item-itemnya.
       responses:
         '200':
-          description: Daftar riwayat log makan milik pengguna yang sedang login.
+          description: Daftar riwayat log makan milik pengguna.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MealLog'
         '401':
           $ref: '#/components/responses/Unauthorized'
 
   /api/menu/logs/export-xlsx:
     get:
       tags: [Menu Composer & Log]
+      operationId: exportMyLogsExcel
       summary: Ekspor riwayat log makan pribadi ke Excel (.xlsx)
+      description: Menghasilkan workbook Excel berisi ringkasan responden, rincian per log, dan kamus variabel.
       responses:
         '200':
-          description: File Excel (.xlsx) berisi ringkasan responden, rincian per log, dan kamus variabel.
+          description: File Excel (.xlsx) riwayat log makan pengguna.
+          headers:
+            Content-Disposition:
+              description: Nama file ekspor, misalnya `attachment; filename=nutrilearn_riwayat_<username>_YYYYMMDD.xlsx`.
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
         '401':
           $ref: '#/components/responses/Unauthorized'
 
   /api/scan:
     post:
       tags: [Scan Foto Makanan]
+      operationId: scanFood
       summary: Pindai foto makanan
-      description: Mengunggah foto hidangan (JPEG/PNG/WebP), mengompres gambar, dan mendeteksi bahan penyusun beserta pencocokan awal ke TKPI.
+      description: |
+        Mengunggah foto hidangan (JPEG/PNG/WebP/GIF, maksimal 10 MB), mengompres gambar,
+        dan mendeteksi bahan penyusun beserta pencocokan awal ke TKPI. Memakai kuota scan harian (15x/hari).
+        Jika Gemini gagal menganalisis gambar, respons `422` menyertakan `image_path`, `image_url`, dan `quota`.
+      security:
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
@@ -276,261 +482,463 @@ paths:
                 image:
                   type: string
                   format: binary
+                  description: File gambar makanan (JPEG/PNG/WebP/GIF), maksimal 10 MB.
       responses:
         '200':
-          description: Daftar bahan makanan terdeteksi beserta perkiraan gramasi dan URT.
-        '429':
-          description: Kuota scan harian pengguna telah tercapai.
+          description: Daftar bahan makanan terdeteksi beserta perkiraan gramasi, URT, dan kandidat TKPI.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanFoodResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
+        '422':
+          description: Validasi file gagal atau analisis gambar oleh layanan AI gagal.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationError'
+                  - $ref: '#/components/schemas/ScanAnalysisError'
+        '429':
+          description: Kuota scan harian pengguna telah tercapai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Batas harian scan (15x/hari) telah tercapai.
 
   /api/scan/confirm:
     post:
       tags: [Scan Foto Makanan]
+      operationId: confirmScan
       summary: Konfirmasi hasil scan & kirim ke Menu Composer
+      description: |
+        Menghitung gizi dari item hasil koreksi pengguna dan (secara default) memasukkan koreksi ke antrean pembelajaran hidangan (`learning_queue`).
+        `image_path` jika dikirim harus mengikuti pola `scans/temp/dish_<nama>.<ext>`.
+      security:
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [dish_name, items]
-              properties:
-                dish_name: { type: string, example: Nasi Ayam Bakar }
-                image_path: { type: string, nullable: true, example: scans/temp/dish_123.jpg }
-                akg_standard_id: { type: integer, nullable: true, example: 8 }
-                items:
-                  type: array
-                  items:
-                    type: object
-                    required: [kode_pangan, berat_g]
-                    properties:
-                      kode_pangan: { type: string, example: FP0463 }
-                      berat_g: { type: number, example: 100 }
-                      urt_label: { type: string, nullable: true, example: 1 potong sedang }
+              $ref: '#/components/schemas/ConfirmScanRequest'
+            example:
+              dish_name: Nasi Ayam Bakar
+              visual_description: Nasi putih dengan ayam bakar bumbu kecap dan lalapan.
+              image_path: scans/temp/dish_123.jpg
+              akg_standard_id: 8
+              save_to_learning: true
+              items:
+                - kode_pangan: FP0463
+                  berat_g: 100
+                  urt_label: 1 potong sedang
       responses:
         '200':
-          description: Perhitungan gizi terkonfirmasi dan masuk antrean pembaruan memori hidangan.
+          description: Perhitungan gizi terkonfirmasi dan status antrean pembelajaran.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmScanResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
         '422':
-          description: Validasi input gagal (termasuk path gambar tidak valid).
+          $ref: '#/components/responses/ValidationError'
 
   /api/chat:
     post:
       tags: [Asisten Gizi]
+      operationId: chatWithAssistant
       summary: Kirim pertanyaan ke Asisten Gizi
-      description: Menjawab pertanyaan seputar ilmu gizi, diet klinis, nilai nutrisi TKPI, penukar DBMP PERSAGI, dan target AKG Permenkes 2019.
+      description: |
+        Menjawab pertanyaan seputar ilmu gizi, diet klinis, nilai nutrisi TKPI, penukar DBMP PERSAGI,
+        dan target AKG Permenkes 2019. Memakai kuota chat harian (30x/hari) serta menyimpan riwayat 6 pesan terakhir.
+      security:
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [message]
-              properties:
-                message:
-                  type: string
-                  example: Apa bahan makanan penukar rendah natrium untuk bihun?
-                akg_standard_id:
-                  type: integer
-                  nullable: true
-                  example: 8
+              $ref: '#/components/schemas/ChatRequest'
+            example:
+              message: Apa bahan makanan penukar rendah natrium untuk bihun?
+              akg_standard_id: 8
+              use_web_fallback: true
       responses:
         '200':
           description: Jawaban Asisten Gizi beserta daftar referensi yang digunakan.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  reply: { type: string }
-                  citations:
-                    type: array
-                    items: { type: string }
+                $ref: '#/components/schemas/ChatResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
+        '422':
+          $ref: '#/components/responses/ValidationError'
         '429':
           description: Kuota chat harian pengguna telah tercapai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Batas harian chat (30x/hari) telah tercapai.
 
   /api/news:
     get:
       tags: [Berita Gizi]
+      operationId: getNutritionNews
       summary: Ambil berita gizi & kesehatan Indonesia (Publik)
-      description: Endpoint publik (cache 4 jam per kategori) yang menarik berita gizi dan kesehatan terbaru di Indonesia.
+      description: |
+        Endpoint publik (tanpa login) dengan cache 4 jam per kategori yang menarik berita gizi dan
+        kesehatan terbaru di Indonesia dari Google News RSS. Jika RSS gagal, dipakai berita fallback.
+        Kategori tidak dikenal otomatis dikembalikan ke `gizi`.
+      security: []
       parameters:
         - name: category
           in: query
           required: false
-          description: Kategori berita gizi.
+          description: Kategori berita gizi. Nilai di luar daftar akan diperlakukan sebagai `gizi`.
           schema:
             type: string
             enum: [gizi, stunting, diet, klinis]
             default: gizi
       responses:
         '200':
-          description: Daftar 5 berita gizi terbaru sesuai kategori.
+          description: Daftar maksimal 5 berita gizi terbaru sesuai kategori.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  category: { type: string, example: gizi }
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        tag: { type: string, example: Gizi & Nutrisi }
-                        source: { type: string, example: Kemenkes }
-                        title: { type: string }
-                        summary: { type: string }
-                        highlight: { type: string, example: 03 Des 2026 }
-                        url: { type: string, nullable: true }
+                $ref: '#/components/schemas/NewsResponse'
+        '429':
+          description: Throttle 60 request/menit terlampaui.
 
   /api/dosen/recap:
     get:
       tags: [Dosen & Audit]
+      operationId: getDosenRecap
       summary: Rekap asupan mahasiswa (Dosen & Admin)
       description: Mengembalikan ringkasan IMT, jumlah log, total energi, protein, dan natrium seluruh mahasiswa.
       responses:
         '200':
           description: Daftar rekap mahasiswa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DosenRecapResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
 
   /api/dosen/recap/export-xlsx:
     get:
       tags: [Dosen & Audit]
+      operationId: exportDosenRecapExcel
       summary: Ekspor rekap seluruh mahasiswa ke Excel (.xlsx)
+      description: File Excel multi-sheet siap diolah di Excel maupun perangkat lunak statistik (SPSS).
       responses:
         '200':
-          description: File Excel (.xlsx) 3-sheet siap diolah di Excel maupun perangkat lunak statistik.
+          description: File Excel (.xlsx) rekap seluruh mahasiswa.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
 
   /api/dosen/recap/{studentId}:
     get:
       tags: [Dosen & Audit]
+      operationId: getStudentRecapDetail
       summary: Detail makanan & 28 zat gizi mahasiswa (Dosen & Admin)
-      description: Mengembalikan rincian seluruh bahan makanan yang dikonsumsi mahasiswa beserta IMT, agregasi lengkap 28 zat gizi, persentase AKG, proporsi makronutrien, rasio Na:K, dan penguraian per log makan.
+      description: |
+        Mengembalikan rincian seluruh bahan makanan yang dikonsumsi mahasiswa beserta IMT,
+        agregasi lengkap 28 zat gizi, persentase AKG, proporsi makronutrien, rasio Na:K,
+        dan penguraian per log makan (maksimal 50 log terbaru).
       parameters:
-        - name: studentId
-          in: path
-          required: true
-          schema: { type: integer }
+        - $ref: '#/components/parameters/StudentId'
       responses:
         '200':
           description: Detail lengkap makanan dan 28 zat gizi mahasiswa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentRecapDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: Mahasiswa tidak ditemukan.
+          $ref: '#/components/responses/NotFound'
 
   /api/dosen/recap/{studentId}/export-xlsx:
     get:
       tags: [Dosen & Audit]
+      operationId: exportStudentRecapExcel
       summary: Ekspor rekap satu mahasiswa ke Excel (.xlsx)
       parameters:
-        - name: studentId
-          in: path
-          required: true
-          schema: { type: integer }
+        - $ref: '#/components/parameters/StudentId'
       responses:
         '200':
           description: File Excel (.xlsx) khusus untuk mahasiswa terkait.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: Mahasiswa tidak ditemukan.
+          $ref: '#/components/responses/NotFound'
 
   /api/memory:
     get:
       tags: [Dosen & Audit]
+      operationId: listMemory
       summary: Daftar hidangan tersimpan & antrean pembelajaran (Dosen & Admin)
+      description: Mengembalikan 30 hidangan terverifikasi terbaru dan 30 item antrean pembelajaran terbaru.
       responses:
         '200':
           description: Daftar hidangan terverifikasi dan antrean pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
 
   /api/memory/queue:
     delete:
       tags: [Dosen & Audit]
+      operationId: clearLearningQueue
       summary: Hapus seluruh log antrean pemrosesan (Dosen & Admin)
+      security:
+        - sessionCookie: []
+          csrfToken: []
       responses:
         '200':
           description: Seluruh log antrean berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, count]
+                properties:
+                  deleted:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 4
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
 
   /api/memory/queue/{id}:
     delete:
       tags: [Dosen & Audit]
+      operationId: deleteLearningQueueItem
       summary: Hapus satu log antrean pemrosesan (Dosen & Admin)
+      security:
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: integer }
+        - $ref: '#/components/parameters/QueueId'
       responses:
         '200':
           description: Log antrean berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
+
+  /api/memory/process-now:
+    post:
+      tags: [Dosen & Audit]
+      operationId: runLearningNow
+      summary: Jalankan proses pembelajaran sekarang (Dosen & Admin)
+      description: Menjalankan perintah artisan `nutrilearn:learn` secara sinkron dan mengembalikan outputnya.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        '200':
+          description: Proses pembelajaran selesai dijalankan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ran, output]
+                properties:
+                  ran:
+                    type: boolean
+                    example: true
+                  output:
+                    type: string
+                    example: '[nutrilearn:learn] Selesai memproses 2 item antrean.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
 
   /api/memory/{id}:
     delete:
       tags: [Dosen & Audit]
+      operationId: deleteMemory
       summary: Hapus hidangan dari memori (Dosen & Admin)
+      security:
+        - sessionCookie: []
+          csrfToken: []
       parameters:
         - name: id
           in: path
           required: true
-          schema: { type: integer }
+          description: ID hidangan pada `verified_dish_memory`.
+          schema:
+            type: integer
+          example: 12
       responses:
         '200':
           description: Hidangan berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
 
   /api/admin/users:
     get:
       tags: [Admin]
+      operationId: listAdminUsers
       summary: Daftar pengguna terdaftar (Admin)
+      description: Mengembalikan seluruh akun pengguna Nutrilearn beserta pemakaian kuota scan dan chat hari ini.
       responses:
         '200':
           description: Daftar seluruh akun pengguna Nutrilearn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUsersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
     post:
       tags: [Admin]
+      operationId: createCampusUser
       summary: Pra-registrasi akun dosen/admin kampus (Admin)
+      description: |
+        Mendaftarkan email domain resmi kampus terlebih dahulu agar pengguna bisa login lewat Google OAuth.
+        Jika email sudah ada, data pengguna diperbarui (updateOrCreate).
+      security:
+        - sessionCookie: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [name, email, role]
-              properties:
-                name: { type: string, example: Dr. Siti Gizi }
-                email: { type: string, format: email, example: siti.dosen@uym.ac.id }
-                role:
-                  type: string
-                  enum: [mahasiswa, dosen, admin]
-                  example: dosen
+              $ref: '#/components/schemas/CreateCampusUserRequest'
+            example:
+              name: Dr. Siti Gizi
+              email: siti.dosen@uym.ac.id
+              username: siti.dosen
+              role: dosen
       responses:
         '201':
           description: Akun kampus berhasil didaftarkan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, user]
+                properties:
+                  created:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: '#/components/schemas/AdminUserSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
         '422':
-          description: Email bukan domain resmi kampus.
+          description: Validasi gagal atau email bukan domain resmi kampus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                domain:
+                  summary: Domain email tidak diizinkan
+                  value:
+                    error: Email wajib menggunakan domain resmi kampus (@uym.ac.id).
+                validation:
+                  summary: Field wajib belum lengkap
+                  value:
+                    message: The given data was invalid.
+                    errors:
+                      email: [The email field is required.]
 
   /api/admin/users/{id}/role:
     patch:
       tags: [Admin]
+      operationId: updateUserRole
       summary: Ubah peran pengguna (Admin)
+      security:
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: integer }
+        - $ref: '#/components/parameters/UserId'
       requestBody:
         required: true
         content:
@@ -542,47 +950,1278 @@ paths:
                 role:
                   type: string
                   enum: [mahasiswa, dosen, admin]
+                  example: dosen
       responses:
         '200':
           description: Peran pengguna berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated, user]
+                properties:
+                  updated:
+                    type: boolean
+                    example: true
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        example: 5
+                      name:
+                        type: string
+                        example: Dr. Siti Gizi
+                      role:
+                        type: string
+                        enum: [mahasiswa, dosen, admin]
+                        example: dosen
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
+        '422':
+          description: Validasi gagal atau admin mencoba menurunkan perannya sendiri.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Admin tidak dapat menurunkan perannya sendiri.
 
   /api/admin/users/{id}:
     delete:
       tags: [Admin]
+      operationId: deleteUser
       summary: Hapus akun pengguna beserta log terkait (Admin)
-      description: Menghapus akun pengguna (tidak dapat menghapus akun sendiri atau satu-satunya Admin).
+      description: Menghapus akun pengguna beserta meal log, chat, usage log, dan sesi. Tidak dapat menghapus akun sendiri atau satu-satunya Admin.
+      security:
+        - sessionCookie: []
+          csrfToken: []
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: integer }
+        - $ref: '#/components/parameters/UserId'
       responses:
         '200':
           description: Akun berhasil dihapus.
-        '422':
-          description: Tidak diizinkan menghapus akun sendiri atau satu-satunya Admin.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, id]
+                properties:
+                  deleted:
+                    type: boolean
+                    example: true
+                  id:
+                    type: integer
+                    example: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '419':
+          $ref: '#/components/responses/CsrfTokenMismatch'
+        '422':
+          description: Tidak diizinkan menghapus akun sendiri atau satu-satunya Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Admin tidak dapat menghapus akunnya sendiri.
 
 components:
-  schemas:
-    FoodTkpiItem:
-      type: object
-      properties:
-        kode_pangan: { type: string, example: FP0463 }
-        nama_pangan: { type: string, example: Sate daging sapi }
-        bdd_persen: { type: number, example: 100 }
-        energi_kkal: { type: number, example: 306 }
-        protein_total_g: { type: number, example: 22.1 }
-        lemak_g: { type: number, example: 18.4 }
-        karbohidrat_g: { type: number, example: 12.9 }
-        natrium_mg: { type: number, example: 972 }
-        kalium_mg: { type: number, example: 280 }
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: nutrilearn-session
+      description: |
+        Cookie sesi Laravel (`APP_NAME=Nutrilearn` → `nutrilearn-session`). Pada browser, cookie ini dikirim
+        otomatis untuk request ke origin yang sama. Nilai di panel Authentication hanyalah placeholder;
+        jangan diubah manual. Login lewat `/login` terlebih dahulu agar sesi tersedia.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-TOKEN
+      description: |
+        Token CSRF Laravel dari meta tag `<meta name="csrf-token">` halaman dokumentasi. Diperlukan untuk
+        method `POST`, `PATCH`, dan `DELETE`. Dokumentasi interaktif mengisi dan mengirim header ini otomatis.
+
+  parameters:
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      description: ID pengguna dengan role `mahasiswa`.
+      schema:
+        type: integer
+      example: 12
+    UserId:
+      name: id
+      in: path
+      required: true
+      description: ID pengguna.
+      schema:
+        type: integer
+      example: 5
+    QueueId:
+      name: id
+      in: path
+      required: true
+      description: ID item pada `learning_queue`.
+      schema:
+        type: integer
+      example: 3
 
   responses:
     Unauthorized:
-      description: Pengguna belum login.
+      description: Pengguna belum login (sesi tidak ada atau kedaluwarsa).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            message: Unauthenticated.
     Forbidden:
       description: Peran pengguna tidak memiliki hak akses untuk endpoint ini.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            message: This action is unauthorized.
+    NotFound:
+      description: Data yang diminta tidak ditemukan.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            message: No query results for model.
+    ValidationError:
+      description: Data request tidak valid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationError'
+          example:
+            message: The given data was invalid.
+            errors:
+              items: [The items field is required.]
+    CsrfTokenMismatch:
+      description: Token CSRF tidak cocok atau sesi telah kedaluwarsa (HTTP 419). Muat ulang halaman dokumentasi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            message: CSRF token mismatch.
+
+  schemas:
+    ErrorResponse:
+      type: object
+      description: Bentuk umum respons error Laravel/API.
+      properties:
+        message:
+          type: string
+          description: Pesan error umum (dari middleware/validasi Laravel).
+          example: Unauthenticated.
+        error:
+          type: string
+          description: Pesan error spesifik dari controller Nutrilearn.
+          example: Batas harian scan (15x/hari) telah tercapai.
+
+    ValidationError:
+      type: object
+      required: [message, errors]
+      properties:
+        message:
+          type: string
+          example: The given data was invalid.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+    DeletedResponse:
+      type: object
+      required: [deleted]
+      properties:
+        deleted:
+          type: boolean
+          example: true
+
+    AkgStandard:
+      type: object
+      description: Satu kelompok standar AKG Permenkes No. 28 Tahun 2019.
+      properties:
+        id:
+          type: integer
+          example: 8
+        kategori:
+          type: string
+          example: Laki-laki
+        kelompok_umur:
+          type: string
+          example: 19 - 29 tahun
+        berat_badan_kg:
+          type: [number, 'null']
+          example: 60
+        tinggi_badan_cm:
+          type: [number, 'null']
+          example: 166
+        energi_kkal:
+          type: number
+          example: 2650
+        protein_g:
+          type: number
+          example: 65
+        lemak_total_g:
+          type: number
+          example: 60
+        karbohidrat_g:
+          type: number
+          example: 430
+        serat_g:
+          type: number
+          example: 37
+        natrium_mg:
+          type: number
+          example: 1500
+        kalium_mg:
+          type: number
+          example: 4700
+        kalsium_mg:
+          type: number
+          example: 1200
+        besi_mg:
+          type: number
+          example: 9
+        vit_c_mg:
+          type: number
+          example: 90
+
+    FoodTkpiItem:
+      type: object
+      required: [source, kode_pangan, nama_pangan, bdd_persen]
+      properties:
+        source:
+          type: string
+          example: TKPI
+        kode_pangan:
+          type: string
+          example: FP0463
+        nama_pangan:
+          type: string
+          example: Sate daging sapi
+        kelompok:
+          type: [string, 'null']
+          example: Daging dan Produk Daging
+        bdd_persen:
+          type: number
+          description: Bagian dapat dimakan (%).
+          example: 100
+        energi_kkal:
+          type: number
+          example: 306
+        protein_total_g:
+          type: number
+          example: 22.1
+        lemak_g:
+          type: number
+          example: 18.4
+        karbohidrat_g:
+          type: number
+          example: 12.9
+        natrium_mg:
+          type: number
+          example: 972
+        kalium_mg:
+          type: number
+          example: 280
+
+    FoodSearchResponse:
+      type: object
+      required: [tkpi]
+      properties:
+        tkpi:
+          type: array
+          items:
+            $ref: '#/components/schemas/FoodTkpiItem'
+
+    Nutrients:
+      type: object
+      description: Kandungan 28 zat gizi (sudah dikalikan faktor berat dan BDD).
+      properties:
+        energi_kkal: { type: number, example: 306 }
+        air_g: { type: number }
+        protein_total_g: { type: number, example: 22.1 }
+        protein_hewani_g: { type: number }
+        protein_nabati_g: { type: number }
+        lemak_g: { type: number, example: 18.4 }
+        karbohidrat_g: { type: number, example: 12.9 }
+        serat_g: { type: number }
+        kalsium_mg: { type: number }
+        fosfor_mg: { type: number }
+        besi_mg: { type: number }
+        magnesium_mg: { type: number }
+        natrium_mg: { type: number, example: 972 }
+        kalium_mg: { type: number, example: 280 }
+        tembaga_mg: { type: number }
+        seng_mg: { type: number }
+        selenium_mcg: { type: number }
+        vit_a_mcg: { type: number }
+        karoten_total_mcg: { type: number }
+        thiamin_b1_mg: { type: number }
+        riboflavin_b2_mg: { type: number }
+        niasin_b3_mg: { type: number }
+        vit_c_mg: { type: number }
+        folat_mcg: { type: number }
+        vit_b12_mcg: { type: number }
+        vit_d_mcg: { type: number }
+        vit_e_mg: { type: number }
+        vit_k_mcg: { type: number }
+
+    MacroEnergyPercent:
+      type: object
+      properties:
+        protein_pct: { type: number, example: 28.4 }
+        lemak_pct: { type: number, example: 53.1 }
+        karbohidrat_pct: { type: number, example: 16.5 }
+
+    MacroBalanceItem:
+      type: object
+      properties:
+        percent: { type: number, example: 53.1 }
+        recommended: { type: string, example: 20-<30% }
+        status: { type: string, example: Berlebih }
+        tone: { type: string, example: amber }
+
+    MacroBalance:
+      type: object
+      properties:
+        karbohidrat:
+          $ref: '#/components/schemas/MacroBalanceItem'
+        protein:
+          $ref: '#/components/schemas/MacroBalanceItem'
+        lemak:
+          $ref: '#/components/schemas/MacroBalanceItem'
+
+    TargetTerapi:
+      type: object
+      properties:
+        berlaku:
+          type: boolean
+          example: false
+        indikasi_penurunan_bb:
+          type: boolean
+          example: false
+        alasan:
+          type: string
+        defisit_kkal_per_hari:
+          type: [number, 'null']
+          example: 500
+        lemak_maks_persen:
+          type: [number, 'null']
+          example: 30
+        target_turun_bb_persen_6bulan:
+          type: [array, 'null']
+          items:
+            type: number
+          example: [5, 10]
+        target_turun_bb_kg_6bulan:
+          type: [object, 'null']
+          properties:
+            min:
+              type: number
+              example: 3.2
+            max:
+              type: number
+              example: 6.4
+        laju_penurunan_kg_per_minggu:
+          type: [array, 'null']
+          items:
+            type: number
+          example: [0.5, 1.0]
+        estimasi_energi_kkal:
+          type: [number, 'null']
+        rule_of_thumb:
+          type: [object, 'null']
+          additionalProperties: true
+        catatan:
+          type: [string, 'null']
+
+    StatusBalita:
+      type: object
+      properties:
+        metode:
+          type: string
+          example: who_2006_balita
+        umur_bulan:
+          type: integer
+          example: 24
+        label_tb_u:
+          type: string
+          example: TB/U
+        label_bb_tb:
+          type: string
+          example: BB/TB
+        bb_u:
+          type: object
+          additionalProperties: true
+        tb_u:
+          type: object
+          additionalProperties: true
+        bb_tb:
+          type: object
+          additionalProperties: true
+
+    Anthropometry:
+      type: object
+      description: Hasil evaluasi antropometri dan IMT (dewasa KMK 509/2025, anak 5–17 tahun IMT/U WHO 2007, atau balita WHO 2006).
+      properties:
+        has_profile:
+          type: boolean
+          example: true
+        jenis_kelamin:
+          type: [string, 'null']
+          enum: [L, P, null]
+          example: L
+        jenis_kelamin_kode:
+          type: [integer, 'null']
+          example: 1
+        umur_tahun:
+          type: [integer, 'null']
+          example: 21
+        umur_bulan:
+          type: [integer, 'null']
+          example: null
+        umur_kelompok:
+          type: [string, 'null']
+          example: dewasa_muda
+        umur_kelompok_label:
+          type: [string, 'null']
+          example: 19-29 tahun
+        berat_badan_kg:
+          type: [number, 'null']
+          example: 64
+        tinggi_badan_cm:
+          type: [number, 'null']
+          example: 170
+        lingkar_pinggang_cm:
+          type: [number, 'null']
+          example: 82
+        obesitas_sentral:
+          type: [boolean, 'null']
+          example: false
+        obesitas_sentral_kode:
+          type: [integer, 'null']
+          example: 0
+        imt:
+          type: [number, 'null']
+          example: 22.15
+        imt_mentah:
+          type: [number, 'null']
+          example: 22.1453
+        imt_kategori:
+          type: [string, 'null']
+          example: Normal
+        imt_kode:
+          type: [integer, 'null']
+          example: 2
+        imt_z_score:
+          type: [number, 'null']
+          example: null
+        metode_klasifikasi:
+          type: [string, 'null']
+          example: dewasa_kmk_509_2025
+        klasifikasi_imt_berlaku:
+          type: [boolean, 'null']
+          example: true
+        klasifikasi_dewasa_berlaku:
+          type: [boolean, 'null']
+          example: true
+        klasifikasi_balita_berlaku:
+          type: [boolean, 'null']
+          example: false
+        status_balita:
+          oneOf:
+            - $ref: '#/components/schemas/StatusBalita'
+            - type: 'null'
+        risiko_komorbid:
+          type: [string, 'null']
+          example: Rata-rata
+        imt_badge_tone:
+          type: [string, 'null']
+          example: emerald
+        catatan_usia:
+          type: [string, 'null']
+        bbi_kg:
+          type: [number, 'null']
+          example: 58.62
+        bb_adjusted_kg:
+          type: [number, 'null']
+          example: 64
+        akg_ref_bb_kg:
+          type: [number, 'null']
+          example: 60
+        bb_dasar_koreksi_kg:
+          type: [number, 'null']
+          example: 60
+        correction_factor:
+          type: number
+          example: 1.07
+        koreksi_metode:
+          type: [string, 'null']
+          example: estimasi_akg_terkoreksi_bb
+        koreksi_label:
+          type: [string, 'null']
+          example: Estimasi AKG terkoreksi BB
+        estimasi_energi_akg_kkal:
+          type: [number, 'null']
+          example: 2840
+        target_terapi:
+          $ref: '#/components/schemas/TargetTerapi'
+
+    AkgEvaluation:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 8
+        label:
+          type: string
+          example: Laki-laki (19 - 29 tahun)
+        metode:
+          type: string
+          example: estimasi_akg_terkoreksi_bb
+        catatan:
+          type: string
+        correction_factor:
+          type: number
+          example: 1.07
+        base_targets:
+          type: object
+          additionalProperties:
+            type: number
+        targets:
+          type: object
+          additionalProperties:
+            type: number
+          example:
+            energi_kkal: 2835.5
+            protein_total_g: 69.6
+            lemak_g: 64.2
+            karbohidrat_g: 460.1
+            serat_g: 39.6
+            natrium_mg: 1500
+            kalium_mg: 5029
+            kalsium_mg: 1284
+            besi_mg: 9.6
+            vit_c_mg: 96.3
+        percentages:
+          type: object
+          additionalProperties:
+            type: number
+          example:
+            energi_kkal: 10.8
+            protein_total_g: 31.8
+            natrium_mg: 64.8
+        adequacy_categories:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/AdequacyCategory'
+        target_terapi:
+          $ref: '#/components/schemas/TargetTerapi'
+
+    AdequacyCategory:
+      type: object
+      properties:
+        label:
+          type: string
+          example: Kurang
+        code:
+          type: [integer, 'null']
+          example: 1
+        tone:
+          type: string
+          example: amber
+
+    MenuCalculationItem:
+      type: object
+      properties:
+        kode_pangan:
+          type: string
+          example: FP0463
+        nama_pangan:
+          type: string
+          example: Sate daging sapi
+        kelompok:
+          type: [string, 'null']
+          example: Daging dan Produk Daging
+        berat_g:
+          type: number
+          example: 100
+        bdd_persen:
+          type: number
+          example: 100
+        urt_label:
+          type: [string, 'null']
+          example: 1 potong sedang
+        nutrients:
+          $ref: '#/components/schemas/Nutrients'
+        flags:
+          type: array
+          items:
+            type: string
+          example: [Tinggi Natrium (Na+)]
+        swaps:
+          type: array
+          description: Rekomendasi penukar DBMP PERSAGI dengan golongan sama yang rendah natrium.
+          items:
+            type: object
+            properties:
+              bahan_makanan:
+                type: string
+                example: Daging ayam tanpa kulit
+              berat_g:
+                type: number
+                example: 100
+              urt:
+                type: [string, 'null']
+                example: 1 potong sedang
+              standar_kalori_kkal:
+                type: number
+                example: 150
+
+    MenuCalculationResponse:
+      type: object
+      required: [totals, macro_energy_percent, macro_balance, na_k_ratio, anthropometry, akg_evaluation, warnings, items]
+      properties:
+        totals:
+          $ref: '#/components/schemas/Nutrients'
+        macro_energy_percent:
+          $ref: '#/components/schemas/MacroEnergyPercent'
+        macro_balance:
+          $ref: '#/components/schemas/MacroBalance'
+        na_k_ratio:
+          type: [number, 'null']
+          example: 3.47
+        anthropometry:
+          $ref: '#/components/schemas/Anthropometry'
+        akg_evaluation:
+          oneOf:
+            - $ref: '#/components/schemas/AkgEvaluation'
+            - type: 'null'
+        warnings:
+          type: array
+          items:
+            type: string
+          example:
+            - Asupan Natrium sudah mencapai 64.8% dari batas AKG harian (1500 mg). Perhatikan risiko hipertensi.
+            - Rasio Natrium:Kalium tinggi (3.47). Disarankan menambah sumber kalium (sayur/buah).
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuCalculationItem'
+
+    MealLogItem:
+      type: object
+      properties:
+        id: { type: integer, example: 101 }
+        meal_log_id: { type: integer, example: 45 }
+        kode_pangan: { type: string, example: FP0463 }
+        nama_pangan: { type: string, example: Sate daging sapi }
+        berat_g: { type: number, example: 100 }
+        urt_label: { type: [string, 'null'], example: 1 potong sedang }
+        energi_kkal: { type: number, example: 306 }
+        protein_g: { type: number, example: 22.1 }
+        lemak_g: { type: number, example: 18.4 }
+        karbohidrat_g: { type: number, example: 12.9 }
+        serat_g: { type: number, example: 0 }
+        natrium_mg: { type: number, example: 972 }
+        kalium_mg: { type: number, example: 280 }
+        micronutrients_json:
+          $ref: '#/components/schemas/Nutrients'
+        created_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+
+    MealLog:
+      type: object
+      properties:
+        id: { type: integer, example: 45 }
+        user_id: { type: integer, example: 12 }
+        session_key: { type: string, example: user_12 }
+        akg_standard_id: { type: [integer, 'null'], example: 8 }
+        log_date: { type: string, format: date, example: '2026-12-26' }
+        meal_type:
+          type: string
+          enum: [pagi, siang, malam, selingan]
+          example: siang
+        dish_name: { type: string, example: Makan Siang Kampus }
+        source:
+          type: string
+          enum: [manual, scan]
+          example: manual
+        created_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MealLogItem'
+
+    SaveMealLogResponse:
+      type: object
+      required: [saved, meal_log_id, calculation]
+      properties:
+        saved:
+          type: boolean
+          example: true
+        meal_log_id:
+          type: integer
+          example: 45
+        calculation:
+          $ref: '#/components/schemas/MenuCalculationResponse'
+
+    ScanCandidate:
+      type: object
+      properties:
+        kode_pangan:
+          type: string
+          example: FP0463
+        nama_pangan:
+          type: string
+          example: Sate daging sapi
+        energi_kkal:
+          type: number
+          example: 306
+        natrium_mg:
+          type: number
+          example: 972
+
+    ScanIngredient:
+      type: object
+      properties:
+        detected_name:
+          type: string
+          example: Daging sapi
+        estimated_gram:
+          type: number
+          example: 100
+        urt:
+          type: [string, 'null']
+          example: 1 potong sedang
+        matched_kode_pangan:
+          type: [string, 'null']
+          example: FP0463
+        matched_nama_pangan:
+          type: [string, 'null']
+          example: Sate daging sapi
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScanCandidate'
+
+    Quota:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+          example: true
+        used:
+          type: integer
+          description: Jumlah pemakaian setelah request ini dihitung.
+          example: 1
+        limit:
+          type: integer
+          example: 15
+
+    ScanFoodResponse:
+      type: object
+      properties:
+        dish_name:
+          type: string
+          example: Nasi Ayam Bakar
+        visual_description:
+          type: string
+        confidence:
+          type: [string, number, 'null']
+          example: high
+        hidden_seasoning_notes:
+          type: string
+        image_path:
+          type: string
+          example: scans/temp/dish_123.jpg
+        image_url:
+          type: string
+          format: uri
+        ingredients:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScanIngredient'
+        recipe_references:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        memory_matches:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        quota:
+          $ref: '#/components/schemas/Quota'
+
+    ScanAnalysisError:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Layanan analisis gambar sedang tidak tersedia.
+        image_path:
+          type: string
+          example: scans/temp/dish_123.jpg
+        image_url:
+          type: string
+          format: uri
+        quota:
+          $ref: '#/components/schemas/Quota'
+
+    ConfirmScanResponse:
+      type: object
+      properties:
+        calculation:
+          $ref: '#/components/schemas/MenuCalculationResponse'
+        learning_queued:
+          type: boolean
+          description: "`true` jika koreksi berhasil dimasukkan ke antrean pembelajaran."
+          example: true
+
+    ChatRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          maxLength: 2000
+          example: Apa bahan makanan penukar rendah natrium untuk bihun?
+        akg_standard_id:
+          type: [integer, 'null']
+          example: 8
+        use_web_fallback:
+          type: boolean
+          default: true
+          description: Izinkan pencarian web DuckDuckGo jika bahan tidak ditemukan di TKPI/DBMP/memori.
+          example: true
+
+    ChatResponse:
+      type: object
+      required: [reply, citations, db_matches_count, quota]
+      properties:
+        reply:
+          type: string
+        citations:
+          type: array
+          items:
+            type: string
+          example:
+            - 'TKPI: Bihun kering'
+            - DBMP PERSAGI
+            - 'AKG Permenkes 2019: Laki-laki (19 - 29 tahun)'
+        db_matches_count:
+          type: integer
+          example: 1
+        quota:
+          $ref: '#/components/schemas/Quota'
+
+    NewsItem:
+      type: object
+      properties:
+        tag:
+          type: string
+          example: Gizi & Nutrisi
+        badgeClass:
+          type: string
+          example: bg-emerald-50 text-emerald-700
+        source:
+          type: string
+          example: Kemenkes RI
+        title:
+          type: string
+        summary:
+          type: string
+        highlight:
+          type: string
+          example: 03 Des 2026
+        url:
+          type: [string, 'null']
+          format: uri
+
+    NewsResponse:
+      type: object
+      required: [category, items]
+      properties:
+        category:
+          type: string
+          enum: [gizi, stunting, diet, klinis]
+          example: gizi
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NewsItem'
+
+    StudentRecapItem:
+      type: object
+      properties:
+        id: { type: integer, example: 12 }
+        username: { type: [string, 'null'], example: 2023001 }
+        name: { type: string, example: Ani Mahasiswa }
+        email: { type: string, format: email, example: ani@uym.ac.id }
+        prodi: { type: [string, 'null'], example: Ilmu Gizi }
+        imt: { type: [number, 'null'], example: 21.5 }
+        imt_kategori: { type: [string, 'null'], example: Normal }
+        imt_badge_tone: { type: [string, 'null'], example: emerald }
+        metode_klasifikasi: { type: [string, 'null'], example: dewasa_kmk_509_2025 }
+        status_balita:
+          oneOf:
+            - $ref: '#/components/schemas/StatusBalita'
+            - type: 'null'
+        obesitas_sentral: { type: [boolean, 'null'], example: false }
+        total_logs: { type: integer, example: 4 }
+        total_energi_kkal: { type: number, example: 1750.5 }
+        total_protein_g: { type: number, example: 68.2 }
+        total_natrium_mg: { type: number, example: 1850.0 }
+        last_log_date: { type: [string, 'null'], format: date, example: '2026-12-20' }
+
+    DosenRecapResponse:
+      type: object
+      required: [students]
+      properties:
+        students:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentRecapItem'
+
+    LoggedSummary:
+      type: object
+      properties:
+        totals:
+          $ref: '#/components/schemas/Nutrients'
+        macro_energy_percent:
+          $ref: '#/components/schemas/MacroEnergyPercent'
+        macro_balance:
+          $ref: '#/components/schemas/MacroBalance'
+        na_k_ratio:
+          type: [number, 'null']
+          example: 0.9
+        anthropometry:
+          $ref: '#/components/schemas/Anthropometry'
+        akg_evaluation:
+          oneOf:
+            - $ref: '#/components/schemas/AkgEvaluation'
+            - type: 'null'
+
+    StudentRecapLogItem:
+      type: object
+      properties:
+        id: { type: integer, example: 101 }
+        kode_pangan: { type: string, example: FP0463 }
+        nama_pangan: { type: string, example: Sate daging sapi }
+        berat_g: { type: number, example: 100 }
+        urt_label: { type: [string, 'null'], example: 1 potong sedang }
+        energi_kkal: { type: number, example: 306 }
+        protein_g: { type: number, example: 22.1 }
+        lemak_g: { type: number, example: 18.4 }
+        karbohidrat_g: { type: number, example: 12.9 }
+        serat_g: { type: number, example: 0 }
+        natrium_mg: { type: number, example: 972 }
+        kalium_mg: { type: number, example: 280 }
+
+    StudentRecapLog:
+      type: object
+      properties:
+        id: { type: integer, example: 45 }
+        log_date: { type: string, format: date, example: '2026-12-20' }
+        meal_type:
+          type: string
+          enum: [pagi, siang, malam, selingan]
+          example: siang
+        dish_name: { type: string, example: Makan Siang Kampus }
+        source:
+          type: string
+          enum: [manual, scan]
+          example: manual
+        created_at: { type: string, example: '2026-12-20 12:30' }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentRecapLogItem'
+        summary:
+          $ref: '#/components/schemas/LoggedSummary'
+
+    StudentRecapDetailResponse:
+      type: object
+      required: [student, anthropometry, overall, logs]
+      properties:
+        student:
+          type: object
+          properties:
+            id: { type: integer, example: 12 }
+            username: { type: [string, 'null'], example: 2023001 }
+            name: { type: string, example: Ani Mahasiswa }
+            email: { type: string, format: email, example: ani@uym.ac.id }
+            prodi: { type: [string, 'null'], example: Ilmu Gizi }
+        anthropometry:
+          $ref: '#/components/schemas/Anthropometry'
+        overall:
+          $ref: '#/components/schemas/LoggedSummary'
+        logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentRecapLog'
+
+    VerifiedDish:
+      type: object
+      properties:
+        id: { type: integer, example: 12 }
+        dish_name: { type: string, example: Nasi Ayam Bakar }
+        image_path: { type: [string, 'null'], example: scans/verified/dish_12.jpg }
+        components_json:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        status: { type: string, example: auto_verified }
+        verified_count: { type: integer, example: 3 }
+        source: { type: [string, 'null'], example: scan_correction }
+        audit_note: { type: [string, 'null'] }
+        updated_at: { type: string, format: date-time }
+
+    LearningQueueItem:
+      type: object
+      properties:
+        id: { type: integer, example: 3 }
+        type: { type: string, enum: [gap, correction], example: correction }
+        dish_name: { type: string, example: Nasi Ayam Bakar }
+        status: { type: string, enum: [pending, processed, failed], example: pending }
+        audit_note: { type: [string, 'null'] }
+        processed_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+
+    MemoryResponse:
+      type: object
+      required: [verified_dishes, learning_queue]
+      properties:
+        verified_dishes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerifiedDish'
+        learning_queue:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningQueueItem'
+
+    AdminUserItem:
+      type: object
+      properties:
+        id: { type: integer, example: 5 }
+        username: { type: [string, 'null'], example: siti.dosen }
+        name: { type: string, example: Dr. Siti Gizi }
+        email: { type: string, format: email, example: siti.dosen@uym.ac.id }
+        role: { type: string, enum: [mahasiswa, dosen, admin], example: dosen }
+        prodi: { type: [string, 'null'], example: Ilmu Gizi }
+        scan_today: { type: integer, example: 2 }
+        chat_today: { type: integer, example: 5 }
+
+    AdminUsersResponse:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserItem'
+
+    AdminUserSummary:
+      type: object
+      properties:
+        id: { type: integer, example: 5 }
+        name: { type: string, example: Dr. Siti Gizi }
+        email: { type: string, format: email, example: siti.dosen@uym.ac.id }
+        role: { type: string, enum: [mahasiswa, dosen, admin], example: dosen }
+
+    UpdateAkgProfileRequest:
+      type: object
+      required: [akg_standard_id]
+      properties:
+        akg_standard_id:
+          type: integer
+          description: ID standar AKG dari `GET /api/akg`.
+          example: 8
+
+    UpdateAnthropometryRequest:
+      type: object
+      required: [jenis_kelamin, umur_tahun, berat_badan_kg, tinggi_badan_cm]
+      properties:
+        jenis_kelamin:
+          type: string
+          enum: [L, P]
+          example: L
+        umur_tahun:
+          type: integer
+          minimum: 0
+          maximum: 120
+          example: 21
+        umur_bulan:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 59
+          description: Wajib untuk anak di bawah 5 tahun (total bulan 0–59); dikosongkan untuk usia 5 tahun ke atas.
+          example: null
+        berat_badan_kg:
+          type: number
+          minimum: 2
+          maximum: 250
+          example: 64
+        tinggi_badan_cm:
+          type: number
+          minimum: 45
+          maximum: 230
+          example: 170
+        lingkar_pinggang_cm:
+          type: [number, 'null']
+          minimum: 30
+          maximum: 220
+          example: 82
+        akg_standard_id:
+          type: [integer, 'null']
+          description: Opsional. Jika kosong, dipilih otomatis berdasarkan jenis kelamin dan usia.
+          example: 8
+
+    MenuItemInput:
+      type: object
+      required: [kode_pangan, berat_g]
+      properties:
+        kode_pangan:
+          type: string
+          description: Kode bahan pangan TKPI/Panganku (lihat hasil `/api/foods/search`).
+          example: FP0463
+        berat_g:
+          type: number
+          minimum: 0.1
+          maximum: 5000
+          description: Berat sajian dalam gram.
+          example: 100
+        use_bdd:
+          type: boolean
+          default: true
+          description: Jika `true`, kalikan gizi dengan BDD%; jika `false`, BDD dianggap 100%.
+          example: true
+        urt_label:
+          type: [string, 'null']
+          maxLength: 100
+          description: Label ukuran rumah tangga (opsional).
+          example: 1 potong sedang
+
+    CalculateMenuRequest:
+      type: object
+      required: [items]
+      properties:
+        akg_standard_id:
+          type: [integer, 'null']
+          description: Opsional. Default memakai profil AKG pengguna atau AKG Laki-laki 19–29 tahun.
+          example: 8
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/MenuItemInput'
+
+    SaveMealLogRequest:
+      type: object
+      required: [meal_type, items]
+      properties:
+        dish_name:
+          type: [string, 'null']
+          maxLength: 200
+          default: Menu Harian
+          example: Makan Siang Kampus
+        meal_type:
+          type: string
+          enum: [pagi, siang, malam, selingan]
+          example: siang
+        source:
+          type: string
+          enum: [manual, scan]
+          default: manual
+          example: manual
+        akg_standard_id:
+          type: [integer, 'null']
+          example: 8
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/MenuItemInput'
+
+    ConfirmScanRequest:
+      type: object
+      required: [dish_name, items]
+      properties:
+        dish_name:
+          type: string
+          maxLength: 200
+          example: Nasi Ayam Bakar
+        visual_description:
+          type: [string, 'null']
+        image_path:
+          type: [string, 'null']
+          maxLength: 255
+          pattern: '^scans/temp/dish_[a-zA-Z0-9._-]+\.jpg$'
+          example: scans/temp/dish_123.jpg
+        akg_standard_id:
+          type: [integer, 'null']
+          example: 8
+        save_to_learning:
+          type: boolean
+          default: true
+          description: Masukkan koreksi hidangan ke antrean pembelajaran.
+          example: true
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/MenuItemInput'
+
+    CreateCampusUserRequest:
+      type: object
+      required: [name, email, role]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          example: Dr. Siti Gizi
+        email:
+          type: string
+          format: email
+          maxLength: 150
+          description: Wajib memakai domain email resmi kampus (default `uym.ac.id`).
+          example: siti.dosen@uym.ac.id
+        username:
+          type: [string, 'null']
+          maxLength: 40
+          description: Opsional. Default memakai bagian sebelum `@` dari email.
+          example: siti.dosen
+        role:
+          type: string
+          enum: [admin, dosen, mahasiswa]
+          example: dosen

@@ -37,18 +37,25 @@ class SpssExcelExportService
         return $this->buildStudentsWorkbook($students);
     }
 
-    public function exportSingleStudent(User $student): string
+    /**
+     * @param int[]|null $logIds
+     */
+    public function exportSingleStudent(User $student, ?array $logIds = null): string
     {
         $student->loadMissing(['akgStandard', 'mealLogs.items']);
 
-        return $this->buildStudentsWorkbook(collect([$student]));
+        return $this->buildStudentsWorkbook(collect([$student]), $logIds);
     }
 
     /**
      * @param iterable<int, User> $students
+     * @param int[]|null $onlyLogIds
      */
-    private function buildStudentsWorkbook(iterable $students): string
+    private function buildStudentsWorkbook(iterable $students, ?array $onlyLogIds = null): string
     {
+        $filteredLogIds = $onlyLogIds !== null
+            ? array_values(array_unique(array_filter(array_map('intval', $onlyLogIds), fn (int $id) => $id > 0)))
+            : null;
         $defaultAkg = AkgStandard::where('kategori', 'Laki-laki')
             ->where('kelompok_umur', '19 - 29 tahun')
             ->first();
@@ -108,7 +115,11 @@ class SpssExcelExportService
                 );
             }
             $akg = $akg ?: $defaultAkg;
-            $logs = $student->mealLogs->sortBy([
+            $logs = $student->mealLogs;
+            if ($filteredLogIds !== null) {
+                $logs = $logs->whereIn('id', $filteredLogIds);
+            }
+            $logs = $logs->sortBy([
                 ['log_date', 'asc'],
                 ['created_at', 'asc'],
             ]);

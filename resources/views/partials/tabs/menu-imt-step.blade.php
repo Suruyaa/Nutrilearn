@@ -1,5 +1,5 @@
 <div x-show="menuStep === 'imt'" class="grid grid-cols-1 lg:grid-cols-12 gap-6 panel-enter">
-    <form @submit.prevent="saveAnthropometryAndContinue()" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between space-y-6">
+    <form @submit.prevent="saveAnthropometryAndContinue()" data-tour="imt-form" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between space-y-6">
         <div class="space-y-5">
             <div>
                 <h2 class="text-xl font-extrabold text-slate-900">Input Data Tubuh</h2>
@@ -79,7 +79,7 @@
         </div>
     </form>
 
-    <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-5">
+    <div data-tour="imt-preview" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-5">
         <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-900"
                 x-text="isBalitaForm() ? 'Status Gizi Balita' : 'Hasil Analisis IMT'">Hasil Analisis IMT</h3>

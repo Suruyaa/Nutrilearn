@@ -2,7 +2,7 @@
                     @include('partials.tabs.menu-imt-step')
 
                     <div x-show="menuStep === 'compose'" class="space-y-6" style="display: none;">
-                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div data-tour="compose-metrics" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                         <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
@@ -75,7 +75,7 @@
 
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                         <div class="lg:col-span-7 space-y-5">
-                            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                            <div data-tour="compose-search" class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
                                 <h2 class="font-bold text-slate-900 mb-3">Cari Bahan Makanan</h2>
                                 <div class="relative">
                                     <input type="text" x-model="searchQuery" @input.debounce.180ms="searchFoods()" placeholder="Ketik min. 2 huruf, mis. nasi, sate sapi, tempe..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 pr-10 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-violet-600 focus:outline-none">
@@ -109,7 +109,7 @@
                                 </div>
                             </div>
 
-                            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                            <div data-tour="compose-list" class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                                     <h2 class="font-bold text-slate-900">Daftar Komposisi Menu</h2>
                                     <div class="flex items-center gap-2">
@@ -145,7 +145,7 @@
                             </div>
                         </div>
 
-                        <div class="lg:col-span-5 space-y-5">
+                        <div data-tour="compose-analysis" class="lg:col-span-5 space-y-5">
                             <template x-if="calcResult">
                                 <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
                                     <div>
